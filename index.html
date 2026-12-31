@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Trilho</title>
+<meta name="description" content="O próximo passo do dia.">
+<meta name="theme-color" content="#f0e3c4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#25281f" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trilho">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/icone-180.png">
+<link rel="icon" type="image/png" href="./icons/icone-192.png">
+<link rel="preload" href="./fonts/brygada1918.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+<header>
+  <svg class="serra" viewBox="0 0 393 270" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <g id="sol"><circle r="29"/></g>
+    <path class="r1" d="M-60 172C-20 160 20 166 60 160S130 158 165 150S205 116 232 118S262 140 290 146S350 158 393 148S440 160 460 156V270H-60Z"/>
+    <path class="r2" d="M-60 178C-30 184 0 176 30 164S85 142 112 146S150 170 180 178S245 186 280 190S345 178 393 172S440 176 460 172V270H-60Z"/>
+    <path class="r3" d="M-60 188C-20 180 15 186 50 198S115 218 150 214S215 216 250 208S320 180 350 178S420 184 460 192V270H-60Z"/>
+    <path class="r0" d="M-60 246C0 236 50 244 100 238S190 224 240 230S340 246 393 240S440 244 460 242V271H-60Z"/>
+  </svg>
+  <button id="marco" data-a="marcos"></button>
+</header>
+<main>
+  <p id="sem-dados" class="nota" hidden>Este navegador não deixa guardar dados. O que marcares perde-se ao fechar.</p>
+  <p id="data" class="sub"></p>
+  <section id="agora" aria-label="Agora"></section>
+  <section id="progresso" aria-label="Progresso de hoje"></section>
+  <section id="acoes"></section>
+  <section class="recados"><h2>Recados</h2><ul id="recados" class="lista"></ul>
+    <form data-f="recado"><input name="texto" aria-label="Escrever um recado" placeholder="Escrever um recado" maxlength="200" autocomplete="off" enterkeyhint="done"><button aria-label="Adicionar recado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></form>
+  </section>
+  <section id="fecho"></section>
+</main>
+<nav aria-label="Ecrãs"><button aria-current="page">Hoje</button><button data-a="em_breve">Trilho</button><button data-a="em_breve">Peso</button><button data-a="em_breve">Semana</button></nav>
+<div id="aviso" role="status"></div>
+<dialog id="folha" aria-labelledby="folha-titulo"><div class="cabeca"><h2 id="folha-titulo" tabindex="-1" autofocus></h2><button data-a="fechar-folha" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="folha-corpo"></div></dialog>
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>
