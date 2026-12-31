@@ -24,7 +24,8 @@ function abrirEcra(nome) {
 ACOES.ecra = abrirEcra;
 
 document.addEventListener('click', async e => {
-  const b = e.target.closest('[data-a]'); if (!b) return;
+  // Tocar em qualquer ponto da linha vale como tocar no círculo.
+  const b = e.target.closest('[data-a]') || e.target.closest('.lista li')?.querySelector('.anel'); if (!b) return;
   verDia();
   await ACOES[b.dataset.a]?.(b.dataset.id, b);
   desenhar();

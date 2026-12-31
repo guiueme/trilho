@@ -50,6 +50,12 @@ test('próximos passos respeitam a ordem e a hora', () => {
   assert.equal(ids(14, { b: true }), 'cda');
   assert.equal(ids(1), 'bcda');
 });
+test('nas folgas, os hábitos de trabalho ficam no fim', () => {
+  const h = [{ id: 'trabalho' }, { id: 'caminhar' }, { id: 'projeto', soUteis: false }, { id: 'casa', das: '13:00' }, { id: 'treino', soUteis: true }];
+  const ids = util => R.proximos(h, {}, new Date(2027, 0, 2, 9, 0), util).map(x => x.id).join(' ');
+  assert.equal(ids(false), 'caminhar projeto casa trabalho treino');
+  assert.equal(ids(true), 'trabalho caminhar projeto treino casa');
+});
 test('quando um marco passa, mostra o seguinte', () => {
   const m = [{ nome: 'b', data: '2027-02-01' }, { nome: 'a', data: '2027-01-10' }];
   assert.equal(R.proximoMarco(m, '2027-01-10').nome, 'a');

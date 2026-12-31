@@ -59,12 +59,15 @@ export function estadoDoDia(dia, registo, nivel, candidaturasObrigatorias = true
 }
 
 const minutos = h => { const [a, b] = h.split(':').map(Number); return (a < HORA_VIRAGEM ? a + 24 : a) * 60 + b; };
-// Por fazer, na ordem da lista. Os que não são para esta hora ficam no fim.
-export function proximos(habitos, feitos, agora = new Date()) {
+// Hábitos de trabalho: em dias de folga não são prioridade. Pode mudar-se em cada hábito.
+const DE_TRABALHO = ['trabalho', 'candidaturas', 'projeto'];
+export const soDiasUteis = h => h.soUteis ?? DE_TRABALHO.includes(h.id);
+// Por fazer, na ordem da lista. Os que não são para esta hora vão para o fim e, nas folgas, os de trabalho ficam em último.
+export function proximos(habitos, feitos, agora = new Date(), util = true) {
   const t = minutos(`${agora.getHours()}:${agora.getMinutes()}`);
   const naHora = h => (!h.das || t >= minutos(h.das)) && (!h.ate || t < minutos(h.ate));
-  const falta = habitos.filter(h => !feitos[h.id]);
-  return [...falta.filter(naHora), ...falta.filter(h => !naHora(h))];
+  const grupo = h => (!util && soDiasUteis(h) ? 2 : naHora(h) ? 0 : 1);
+  return habitos.filter(h => !feitos[h.id]).sort((a, b) => grupo(a) - grupo(b));
 }
 export function proximoMarco(marcos, dia) {
   return marcos.filter(m => m.data >= dia).sort((a, b) => a.data.localeCompare(b.data))[0] || null;

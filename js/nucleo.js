@@ -75,7 +75,8 @@ export async function marcarMinimo(id, valor, d = E.hoje) { dia(d).minimos[id] =
 // ---------- peças ----------
 export const anel = (acao, id, nome, feito, extra = '') =>
   `<button class="anel" data-a="${acao}" data-id="${id}" ${extra} aria-pressed="${Boolean(feito)}" aria-label="${esc(nome)}, feito"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19 7.5"/></svg></button>`;
-export const linha = (h, acao, feito, extra) => `<li><span>${esc(h.nome)}</span>${anel(acao, h.id, h.nome, feito, extra)}</li>`;
+// comecar: mostra também o botão Comecei, nos passos com tempo.
+export const linha = (h, acao, feito, extra, comecar) => `<li><span>${esc(h.nome)}</span>${comecar && h.tempo && !feito ? `<button class="ligacao" data-a="comecar" data-id="${h.id}" ${comecar === 'min' ? 'data-min="1"' : ''} aria-label="Comecei: ${esc(h.nome)}">Comecei</button>` : ''}${anel(acao, h.id, h.nome, feito, extra)}</li>`;
 export const troca = (id, texto, nota, ligado, extra = '') => `<label class="troca"><span>${texto}${nota ? `<small>${nota}</small>` : ''}</span><input type="checkbox" id="${id}" ${extra} ${ligado ? 'checked' : ''}></label>`;
 export const camposHumor = d => `<fieldset><legend>Como estou</legend><div class="humor">${HUMORES.map((h, i) => `<label><input type="radio" name="humor" value="${i + 1}" ${d.humor === i + 1 ? 'checked' : ''}><i style="--n:${i}"></i><span>${h}</span></label>`).join('')}</div></fieldset>
   <label>Uma coisa boa<input name="boa" maxlength="200" value="${esc(d.boa || '')}" autocomplete="off"></label>`;
@@ -92,12 +93,14 @@ export function abrirFolha(titulo, corpo) {
   folha.scrollTop = 0;
 }
 export const fecharFolha = () => folha.open && folha.close();
+folha.addEventListener('close', () => document.body.append($('#aviso')));
 folha.addEventListener('click', e => { if (e.target === folha) fecharFolha(); });
 
 let relogioAviso, anular = null;
 export async function desfazer() { const f = anular; anular = null; $('#aviso').classList.remove('ver'); if (f) await f(); }
 export function aviso(texto, comAnular = null) {
   anular = comAnular;
+  (folha.open ? folha : document.body).append($('#aviso')); // por cima da folha, se estiver aberta
   $('#aviso').innerHTML = `<span>${esc(texto)}</span>${comAnular ? '<button data-a="anular">Anular</button>' : ''}`;
   $('#aviso').classList.add('ver');
   clearTimeout(relogioAviso);

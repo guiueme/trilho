@@ -1,6 +1,6 @@
 // Guarda os ficheiros da app para funcionar offline. Não toca nos dados do utilizador.
 // VERSAO muda sempre que um ficheiro muda: os testes dizem o valor certo.
-const VERSAO = 'efbe92e190';
+const VERSAO = '5457d3ba52';
 const FICHEIROS = ['./', './index.html', './css/app.css', './js/app.js', './js/dados.js', './js/regras.js', './js/nucleo.js', './js/hoje.js', './js/trilho.js', './js/peso.js', './js/semana.js', './fonts/brygada1918.woff2', './manifest.webmanifest', './icons/icone-180.png', './icons/icone-192.png', './icons/icone-512.png'];
 const CACHE = `trilho-${VERSAO}`;
 
