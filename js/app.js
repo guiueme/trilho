@@ -42,6 +42,7 @@ document.addEventListener('submit', async e => {
   aEnviar = true; verDia();
   try { await FORMULARIOS[e.target.dataset.f]?.(e.target); } finally { aEnviar = false; }
   desenhar();
+  if (escrever()) porAVista(); // a lista cresceu
 });
 document.addEventListener('change', async e => {
   const f = TROCAS[e.target.id]; if (!f) return;
@@ -56,9 +57,48 @@ function bater() {
   minuto = m;
   if (verDia() || (ecra === 'hoje' && !$('#agora').contains(document.activeElement))) desenhar();
 }
-// Mantém a folha acima do teclado do iPhone.
+// ---------- teclado do iPhone ----------
+// O iOS empurra a página para cima quando o campo ficaria tapado. Aqui o campo sobe antes, só o necessário,
+// e a barra de baixo esconde-se, para se ver sempre o que se está a escrever.
+const recado = $('[data-f=recado] input');
+let toque = 0, posicao = 0;
+const escrever = () => document.body.classList.contains('a-escrever');
+function porAVista() {
+  const limite = innerHeight * .42, fundo = recado.getBoundingClientRect().bottom;
+  if (fundo > limite) scrollBy({ top: fundo - limite, behavior: 'instant' });
+}
+recado.addEventListener('touchstart', e => { toque = e.touches[0].clientY; }, { passive: true });
+recado.addEventListener('touchend', e => {
+  if (document.activeElement === recado || Math.abs(e.changedTouches[0].clientY - toque) > 8) return;
+  e.preventDefault();
+  posicao = scrollY;
+  document.body.classList.add('a-escrever');
+  porAVista();
+  recado.focus({ preventScroll: true });
+});
+// Espera um pouco: tocar em "+" não pode mudar a página de sítio a meio do toque.
+recado.addEventListener('blur', () => setTimeout(() => {
+  if (document.activeElement === recado || !escrever()) return;
+  document.body.classList.remove('a-escrever');
+  scrollTo({ top: posicao, behavior: 'instant' });
+}, 250));
+$('[data-f=recado] button').addEventListener('mousedown', e => e.preventDefault()); // o teclado fica aberto para o próximo recado
+
+// Mantém a folha encostada ao teclado, e o campo em uso à vista.
 // No iOS 26 a altura visível pode ficar uns 24px mais curta depois de o teclado fechar: diferenças pequenas não contam.
-visualViewport?.addEventListener('resize', () => { const t = innerHeight - visualViewport.height; document.documentElement.style.setProperty('--teclado', `${t > 100 ? t : 0}px`); });
+function ajustarFolha() {
+  const v = visualViewport, altura = innerHeight - v.height, raiz = document.documentElement.style;
+  const aberto = altura > 100;
+  raiz.setProperty('--teclado', `${aberto ? Math.max(0, altura - v.offsetTop) : 0}px`);
+  raiz.setProperty('--visivel', aberto ? `${v.height}px` : '100dvh');
+  const campo = document.activeElement;
+  if (!aberto || !folha.open || !folha.contains(campo) || !campo.matches('input,textarea')) return;
+  const f = folha.getBoundingClientRect(), q = campo.getBoundingClientRect();
+  if (q.bottom > f.bottom - 16) folha.scrollTop += q.bottom - f.bottom + 16;
+  else if (q.top < f.top + 40) folha.scrollTop += q.top - f.top - 40;
+}
+if (window.visualViewport) for (const x of ['resize', 'scroll']) visualViewport.addEventListener(x, ajustarFolha);
+folha.addEventListener('focusin', () => setTimeout(ajustarFolha, 50));
 // Em ecrãs largos (Mac) mostra mais serra, em vez de a ampliar.
 const largo = matchMedia('(min-width:560px)');
 const ajustarSerra = () => $('.serra').setAttribute('viewBox', largo.matches ? '-60 0 520 270' : '0 0 393 270');
