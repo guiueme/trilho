@@ -51,7 +51,7 @@ nav{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(4,mi
 nav button{min-height:62px;font-size:15px;line-height:1.1;color:var(--suave);display:grid;justify-items:center;align-content:center;gap:3px}
 nav svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 nav [aria-current]{color:var(--folha);font-weight:700}nav [aria-current] .cheio{fill:currentColor}
-body.a-escrever nav{display:none}body.a-escrever main{padding-bottom:75vh}
+body.a-escrever nav,body.teclado nav,body.campo-ativo nav{display:none}body.a-escrever main{padding-bottom:75vh}
 #aviso{position:fixed;z-index:2;left:max(14px,calc(50% - 250px));right:max(14px,calc(50% - 250px));bottom:calc(70px + env(safe-area-inset-bottom));background:var(--tinta);color:var(--fundo);border-radius:26px;min-height:52px;padding:4px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:17px;visibility:hidden;opacity:0;transform:translateY(8px);transition:.18s}
 #aviso.ver{visibility:visible;opacity:1;transform:none}#aviso button{min-height:44px;min-width:60px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
 dialog #aviso{bottom:auto;top:calc(14px + env(safe-area-inset-top))}
@@ -78,6 +78,7 @@ fieldset{border:0;margin:0;padding:0}legend{font-weight:600;padding:0;margin-bot
 .humor input:checked+i{border:4px solid var(--folha)}.humor input:checked~span{font-weight:700}.humor input:focus-visible+i{outline:3px solid var(--folha);outline-offset:3px}
 
 /* outros ecrãs */
+#versao{margin-top:18px}
 body[data-ecra=erro] nav{display:none}#erro-dados p{margin:12px 0 20px}
 [hidden]{display:none!important}
 body:not([data-ecra=hoje]) header{height:calc(120px + env(safe-area-inset-top))}

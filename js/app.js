@@ -11,6 +11,7 @@ let ecra = 'hoje';
 function desenhar() {
   recalcular();
   ECRAS[ecra]();
+  if (ecra === 'semana') mostrarVersao();
   $('#aviso-copia').hidden = !copiaAtrasada();
   $('#aviso-copia span').textContent = E.config.ultimaCopia ? 'A última cópia dos teus dados tem mais de 14 dias.' : 'Ainda não guardaste nenhuma cópia dos teus dados.';
   $('#aviso-revisao').hidden = !(revisaoPorFazer() && [0, 6].includes(R.diasEntre(R.segundaDe(E.hoje), E.hoje)));
@@ -76,6 +77,9 @@ recado.addEventListener('touchend', e => {
   porAVista();
   recado.focus({ preventScroll: true });
 });
+// A barra só volta um pouco depois, para não aparecer debaixo do dedo a meio de um toque.
+recado.addEventListener('focus', () => document.body.classList.add('campo-ativo'));
+recado.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== recado) document.body.classList.remove('campo-ativo'); }, 250));
 // Espera um pouco: tocar em "+" não pode mudar a página de sítio a meio do toque.
 recado.addEventListener('blur', () => setTimeout(() => {
   if (document.activeElement === recado || !escrever()) return;
@@ -89,6 +93,7 @@ $('[data-f=recado] button').addEventListener('mousedown', e => e.preventDefault(
 function ajustarFolha() {
   const v = visualViewport, altura = innerHeight - v.height, raiz = document.documentElement.style;
   const aberto = altura > 100;
+  document.body.classList.toggle('teclado', aberto);
   raiz.setProperty('--teclado', `${aberto ? Math.max(0, altura - v.offsetTop) : 0}px`);
   raiz.setProperty('--visivel', aberto ? `${v.height}px` : '100dvh');
   const campo = document.activeElement;
@@ -114,4 +119,21 @@ if (guarda === 'falhou') {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (verDia()) fecharFolha(); if (!folha.open) desenhar(); } });
   if (guarda === 'memoria') $('#sem-dados').hidden = false;
 }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(e => console.info('Sem modo offline:', e.message));
+// Versão instalada, para se saber se o iPhone já tem a última.
+async function mostrarVersao() {
+  const v = $('#versao'); if (!v || !window.caches) return;
+  const k = (await caches.keys()).filter(x => x.startsWith('trilho-')).at(-1);
+  if (k) v.textContent = `Versão ${k.slice(7)}`;
+}
+// Atualizações: procura uma ao abrir e ao voltar à app, e recarrega quando não há nada a meio.
+if ('serviceWorker' in navigator) {
+  const tinha = Boolean(navigator.serviceWorker.controller);
+  let nova = false;
+  const recarregar = () => { if (nova && !folha.open && document.activeElement !== recado && !recado.value) { nova = false; location.reload(); } };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { nova = tinha; recarregar(); });
+  document.addEventListener('visibilitychange', () => {
+    recarregar();
+    if (!document.hidden) navigator.serviceWorker.getRegistration().then(g => g?.update()).catch(() => {});
+  });
+  navigator.serviceWorker.register('./sw.js').catch(e => console.info('Sem modo offline:', e.message));
+}
