@@ -32,8 +32,8 @@ export function desenharSemana() {
       <button class="botao" data-a="entregar" data-id="${e.id}">Entreguei</button><button class="ligacao" data-a="editar-entrega" data-id="${e.id}">Editar a entrega</button>`
     : `<h1>${feitas.length ? 'Entrega feita.' : 'O que queres entregar esta semana?'}</h1><p class="sub">${feitas.at(-1)?.recompensa ? `Recompensa: ${esc(feitas.at(-1).recompensa)}` : 'Uma só coisa, com um fim claro.'}</p><button class="botao" data-a="editar-entrega">Escolher a entrega</button>`}
     <section><h2>Revisão de domingo</h2>${atual ? `${atual.prioridades.some(Boolean) ? `<p class="sub">As minhas prioridades</p><ol class="prioridades">${atual.prioridades.filter(Boolean).map(p => `<li>${esc(p)}</li>`).join('')}</ol>` : ''}
-      <p class="sub">${[atual.energia && `Energia: ${atual.energia} de 5.`, atual.felicidade && `Felicidade: ${atual.felicidade} de 5.`].filter(Boolean).join(' ')}</p><button class="ligacao" data-a="rever">Ver ou corrigir</button>`
-    : revisaoPorFazer() ? `<p class="sub">Semana de ${curta(semanaARever())}</p><button class="botao leve" data-a="rever">Fazer a revisão</button>` : `<p class="sub">Fica disponível no domingo, ${curta(domingo())}.</p>`}</section>
+      <p class="sub">${[atual.energia && `Energia: ${atual.energia} de 5.`, atual.felicidade && `Felicidade: ${atual.felicidade} de 5.`].filter(Boolean).join(' ')}</p><button class="ligacao" data-a="rever" data-id="${atual.id}">Ver ou corrigir</button>`
+    : revisaoPorFazer() ? `<p class="sub">Semana de ${curta(semanaARever())}</p><button class="botao leve" data-a="rever">Fazer a revisão</button>` : `<p class="sub">Fica disponível no domingo, ${curta(domingo())}.</p>`}${E.revisoes.length ? '<button class="ligacao" data-a="revisoes">Todas as revisões</button>' : ''}</section>
     ${t.length ? `<section><h2>Tempo esta semana</h2><ul class="barras">${t.map(([n, m]) => `<li><span>${esc(n)}</span><b>${duracao(m)}</b><i><i style="width:${m / t[0][1] * 100}%"></i></i></li>`).join('')}</ul></section>` : ''}
     <section><h2>Gerir</h2><ul class="lista gerir"><li><button class="texto" data-a="candidaturas">Candidaturas<small>${E.candidaturas.length} no total</small></button></li><li><button class="texto" data-a="entregas">Entregas<small>${porFazer().length} por fazer</small></button></li><li><button class="texto" data-a="marcos">Marcos<small>${E.marcos.filter(m => m.data >= E.hoje).length} por chegar</small></button></li>
       <li><button class="texto" data-a="pausas">Pausas<small>Viagem ou doença</small></button></li><li><button class="texto" data-a="copia">Guardar uma cópia<small>${E.config.ultimaCopia ? `Última: ${curta(E.config.ultimaCopia)}` : 'Ainda não há nenhuma'}</small></button></li></ul></section>`;
@@ -79,8 +79,12 @@ Object.assign(ACOES, {
       <div class="par"><label>Primeiro dia<input type="date" name="inicio" required value="${E.hoje}"></label><label>Último dia<input type="date" name="fim" required value="${E.hoje}"></label></div><button class="botao">Adicionar pausa</button></form>`);
   },
   async 'apagar-pausa'(id) { const p = E.pausas.find(x => x.id === id); await tirar('pausas', id); fecharFolha(); aviso('Pausa apagada.', () => repor('pausas', p)); },
-  rever() {
-    const id = semanaARever(), r = E.revisoes.find(x => x.id === id) || { bem: '', falhou: '', prioridades: [] };
+  revisoes() {
+    const l = [...E.revisoes].sort((a, b) => b.id.localeCompare(a.id));
+    abrirFolha('Revisões', `<ul class="lista">${l.map(r => `<li><button class="texto" data-a="rever" data-id="${r.id}">Semana de ${curta(r.id)}</button></li>`).join('')}</ul>`);
+  },
+  rever(qual) {
+    const id = qual || semanaARever(), r = E.revisoes.find(x => x.id === id) || { bem: '', falhou: '', prioridades: [] };
     abrirFolha('Revisão da semana', `<p class="sub">Semana de ${curta(id)}</p><form data-f="revisao" data-id="${id}"><label>O que correu bem<textarea name="bem" rows="2" maxlength="500">${esc(r.bem)}</textarea></label><label>O que falhou<textarea name="falhou" rows="2" maxlength="500">${esc(r.falhou)}</textarea></label>
       <fieldset><legend>3 prioridades para a próxima</legend>${[0, 1, 2].map(i => `<input name="p${i}" aria-label="Prioridade ${i + 1}" placeholder="${i + 1}." maxlength="80" value="${esc(r.prioridades[i] || '')}" autocomplete="off">`).join('')}</fieldset>
       ${escala('energia', 'Energia', r.energia)}${escala('felicidade', 'Felicidade', r.felicidade)}<button class="botao">Guardar a revisão</button></form>`);
@@ -88,10 +92,10 @@ Object.assign(ACOES, {
   async copia() {
     const dados = { app: 'trilho', formato: 1, exportado: new Date().toISOString(), config: E.config, dias: Object.values(E.dias), ...Object.fromEntries(TABELAS.map(t => [t, E[t]])) };
     const nome = `trilho-${E.hoje}.json`, ficheiro = new File([JSON.stringify(dados, null, 1)], nome, { type: 'application/json' });
-    try {
-      if (navigator.canShare?.({ files: [ficheiro] })) await navigator.share({ files: [ficheiro] });
-      else { const a = document.createElement('a'); a.href = URL.createObjectURL(ficheiro); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); }
-    } catch (e) { if (e.name !== 'AbortError') { console.error(e); aviso('Não foi possível guardar a cópia. Tenta outra vez.'); } return; }
+    const descarregar = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(ficheiro); a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); };
+    if (navigator.canShare?.({ files: [ficheiro] })) {
+      try { await navigator.share({ files: [ficheiro] }); } catch (e) { if (e.name === 'AbortError') return; console.warn(e); descarregar(); }
+    } else descarregar();
     E.config.ultimaCopia = E.hoje; await gravarConfig(); aviso('Cópia guardada.');
   },
 });

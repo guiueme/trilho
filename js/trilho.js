@@ -73,17 +73,33 @@ function mapa() {
     <p class="sub legenda">Quanto mais verde, mais cumpriste. O ponto é o humor: quanto mais alto, melhor. Toca num dia para o corrigir.</p>`;
 }
 
+// ---------- esta semana ----------
+const diasDaSemana = () => Array.from({ length: 7 }, (_, i) => R.somarDias(R.segundaDe(E.hoje), i));
+function textoSemana(s) {
+  if (E.hoje < R.INICIO) return 'Ensaio. Conta a partir de 1 de janeiro.';
+  if (s.ganha) return noCume() ? 'Semana cumprida.' : 'Semana cumprida. Subiste um troço.';
+  if (s.alvo === null) return 'Semana em pausa. Nada se perde.';
+  const falta = s.alvo - s.cumpridos;
+  const restam = diasDaSemana().filter(d => d >= E.hoje && !R.emPausa(d, E.pausas) && !(d === E.hoje && estado(d).cumprido)).length;
+  if (falta > restam) return 'Na segunda-feira começa uma semana nova.';
+  return falta === 1 ? 'Falta 1 dia cumprido para subires um troço.' : `Faltam ${falta} dias cumpridos para subires um troço.`;
+}
+const noCume = () => E.percurso.trocos === R.TROCOS;
+function estaSemana() {
+  return `<ol class="esta-semana" aria-label="Esta semana">${diasDaSemana().map((d, i) => {
+    const g = grau(d), pausa = R.emPausa(d, E.pausas), nome = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'][i];
+    const texto = pausa ? 'em pausa' : d > E.hoje ? 'por chegar' : TEXTO_GRAU[g];
+    return `<li class="${g === 3 ? 'sim' : ''}${d === E.hoje ? ' hoje' : ''}${pausa ? ' pausa' : ''}${d < R.INICIO ? ' ensaio' : ''}" aria-label="${curta(d)}, ${texto}"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19 7.5"/></svg></i>${nome}</li>`;
+  }).join('')}</ol>`;
+}
+
 // Ao abrir o ecrã, volta ao mês atual.
 export const mesAtual = () => { ano = null; };
 export function desenharTrilho() {
   if (ano === null) { ano = Number(E.hoje.slice(0, 4)); mes = Number(E.hoje.slice(5, 7)) - 1; }
   const p = E.percurso, s = p.semanas.at(-1), novo = p.trocos > E.config.trocosVistos;
   if (p.trocos !== E.config.trocosVistos) { E.config.trocosVistos = p.trocos; gravarConfig(); }
-  const falta = s && s.alvo !== null ? s.alvo - s.cumpridos : null;
-  const estaSemana = E.hoje < R.INICIO ? 'Começa a contar a 1 de janeiro.'
-    : falta === null ? 'Semana em pausa. Nada se perde.'
-      : s.ganha ? 'Semana cumprida.' : `Esta semana: ${s.cumpridos} de ${s.alvo} dias.`;
-  $('#e-trilho').innerHTML = `<div class="topo"><h1>${p.trocos === R.TROCOS ? 'Chegaste ao cume' : `${p.trocos} de ${R.TROCOS} semanas`}</h1><p>${estaSemana}</p></div>
+  $('#e-trilho').innerHTML = `<div class="topo"><h1>${p.trocos === R.TROCOS ? 'Chegaste ao cume' : `${p.trocos} de ${R.TROCOS} semanas`}</h1><p>${textoSemana(s)}</p></div>${estaSemana()}
     ${montanha(p.trocos, novo)}
     <dl class="numeros"><div><dt>nível</dt><dd>${p.nivel}</dd></div><div><dt>${p.seguidos === 1 ? 'dia seguido' : 'dias seguidos'}</dt><dd>${p.seguidos}</dd><dd class="sub">melhor: ${p.melhor}</dd></div><div><dt>candidaturas</dt><dd>${candidaturasDaSemana()} <small>de ${R.META_CANDIDATURAS}</small></dd></div></dl>${mapa()}`;
 }

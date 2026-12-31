@@ -73,7 +73,7 @@ function desenharFecho() {
 }
 export function desenharHoje() {
   const pausa = R.emPausa(E.hoje, E.pausas);
-  $('#data').textContent = R.porExtenso(E.hoje) + (E.hoje < R.INICIO ? ' (ensaio)' : pausa ? ` (em pausa até ${curta(pausa.fim)})` : dia().folga ? ' (folga)' : '');
+  $('#data').textContent = R.porExtenso(E.hoje) + (E.hoje < R.INICIO ? ' (ensaio)' : pausa ? ` (em pausa até ${curta(pausa.fim)})` : R.feriados(Number(E.hoje.slice(0, 4))).includes(E.hoje) ? ' (feriado)' : dia().folga ? ' (folga)' : '');
   desenharMarco(); desenharAgora(); desenharRecados(); desenharFecho();
 }
 export function baterRelogio() { const s = aberta(); if (s && $('#tempo')) $('#tempo').textContent = relogio(Date.now() - s.inicio); }

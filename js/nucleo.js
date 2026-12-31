@@ -27,6 +27,7 @@ export function verDia() { const d = R.diaDe(); if (d === E.hoje) return false; 
 
 export async function carregar() {
   const guarda = await D.abrir();
+  if (guarda === 'falhou') return guarda;
   for (const t of TABELAS) E[t] = await D.todos(t);
   E.recados.sort((a, b) => a.id.localeCompare(b.id));
   for (const d of await D.todos('dias')) E.dias[d.id] = d;

@@ -112,6 +112,22 @@ test('o trilho nunca desce, mesmo depois de corrigir um dia', () => {
   assert.equal(andar('2027-01-11', [], { ganhas: ['2027-01-04'] }).trocos, 1);
   assert.equal(andar('2027-01-11', dias('2027-01-04', 5), { ganhas: ['2027-01-04'] }).trocos, 1);
 });
+test('dia a dia, com dados ao acaso: trilho nunca desce, nível entre 3 e 8, sobe no máximo 1 por semana', () => {
+  let x = 7; const acaso = () => (x = (x * 16807) % 2147483647) / 2147483647;
+  for (let caso = 0; caso < 12; caso++) {
+    const c = new Set(), ganhas = [], pausas = [{ inicio: R.somarDias(R.INICIO, 20 + caso * 5), fim: R.somarDias(R.INICIO, 24 + caso * 7) }], sorte = .3 + caso * .06;
+    let antes = { trocos: 0, nivel: 3 };
+    for (let i = 0; i < 150; i++) {
+      const hoje = R.somarDias(R.INICIO, i); if (acaso() < sorte) c.add(hoje);
+      const p = R.percurso({ hoje, cumprido: d => c.has(d), pausas, ganhas });
+      assert.ok(p.trocos >= antes.trocos && p.trocos - antes.trocos <= 1);
+      assert.ok(p.nivel >= 3 && p.nivel <= 8 && Math.abs(p.nivel - antes.nivel) <= 1);
+      if (p.nivel !== antes.nivel) assert.equal(R.segundaDe(hoje), hoje);
+      p.semanas.filter(s => s.fechada && s.ganha && !ganhas.includes(s.segunda)).forEach(s => ganhas.push(s.segunda));
+      antes = p;
+    }
+  }
+});
 test('pausa congela nível, sequência e trilho', () => {
   const antes = dias('2027-01-04', 12), pausas = [{ inicio: '2027-01-16', fim: '2027-01-31' }];
   const p = andar('2027-02-01', antes, { pausas });

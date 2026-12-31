@@ -77,13 +77,17 @@ fieldset{border:0;margin:0;padding:0}legend{font-weight:600;padding:0;margin-bot
 .humor input:checked+i{border:4px solid var(--folha)}.humor input:checked~span{font-weight:700}.humor input:focus-visible+i{outline:3px solid var(--folha);outline-offset:3px}
 
 /* outros ecrãs */
+body[data-ecra=erro] nav{display:none}#erro-dados p{margin:12px 0 20px}
 [hidden]{display:none!important}
 body:not([data-ecra=hoje]) header{height:calc(120px + env(safe-area-inset-top))}
 body:not([data-ecra=hoje]) #marco,body[data-ecra=trilho] header{display:none}
 body[data-ecra=trilho] main{padding-top:calc(24px + env(safe-area-inset-top))}
 .ecra section{margin-top:34px}.ecra>.botao{margin-top:16px}.ecra>h1{margin-bottom:6px}
 h3{font-size:20px;font-weight:600;margin:22px 0 6px}h3::first-letter,#folha-titulo::first-letter{text-transform:uppercase}
-.r4{fill:var(--r4);opacity:.55}.montanha{width:calc(100% + 40px);margin:-34px -20px 0}
+#e-trilho .topo p{min-height:1.35em}
+.esta-semana{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;font-size:14px;color:var(--suave)}.esta-semana i{display:grid;place-items:center;width:34px;height:34px;margin:0 auto 3px;border-radius:50%;border:2px solid var(--linha)}.esta-semana svg{width:20px;height:20px;fill:none;stroke:transparent;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.esta-semana .hoje{color:var(--tinta);font-weight:700}.esta-semana .hoje i{border-color:var(--folha)}.esta-semana .sim i{background:var(--folha);border-color:var(--folha)}.esta-semana .sim svg{stroke:var(--sobre)}.esta-semana .pausa i{border-style:dashed}.esta-semana .ensaio.sim i{opacity:.6}
+.r4{fill:var(--r4);opacity:.55}.montanha{width:calc(100% + 40px);margin:-14px -20px 0}
 .astro{fill:var(--sol)}.trocos path{fill:none;stroke:var(--tinta);stroke-width:3;stroke-linecap:round}.trocos .sim{stroke:var(--sol);stroke-width:6.5}
 .trocos .novo{stroke-dasharray:60;animation:subir 1s .3s ease-out backwards}@keyframes subir{from{stroke-dashoffset:60}}
 .bandeira{fill:var(--ouro);stroke:var(--tinta);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}.eu{fill:var(--ouro);stroke:var(--tinta);stroke-width:2.5}
