@@ -113,7 +113,7 @@ function desenharFecho() {
     : '<button class="botao leve" data-a="fechar">Fechar o dia</button>';
 }
 function desenhar() {
-  $('#data').textContent = R.porExtenso(hoje) + (hoje < R.INICIO ? '. Ensaio, só conta a partir de 1 de janeiro.' : dia().folga ? '. Folga.' : '');
+  $('#data').textContent = R.porExtenso(hoje) + (hoje < R.INICIO ? ' (ensaio)' : dia().folga ? ' (folga)' : '');
   desenharMarco(); desenharAgora(); desenharRecados(); desenharFecho();
 }
 
@@ -322,3 +322,7 @@ desenhar();
 setInterval(bater, 1000);
 if (!guarda) $('#sem-dados').hidden = false;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(e => console.info('Sem modo offline:', e.message));
+// Em ecrãs largos (Mac) mostra mais serra, em vez de a ampliar.
+const largo = matchMedia('(min-width:560px)');
+const ajustarSerra = () => $('.serra').setAttribute('viewBox', largo.matches ? '-60 0 520 270' : '0 0 393 270');
+largo.addEventListener('change', ajustarSerra); ajustarSerra();
