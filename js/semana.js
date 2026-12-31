@@ -36,7 +36,7 @@ export function desenharSemana() {
     : revisaoPorFazer() ? `<p class="sub">Semana de ${curta(semanaARever())}</p><button class="botao leve" data-a="rever">Fazer a revisão</button>` : `<p class="sub">Fica disponível no domingo, ${curta(domingo())}.</p>`}${E.revisoes.length ? '<button class="ligacao" data-a="revisoes">Todas as revisões</button>' : ''}</section>
     ${t.length ? `<section><h2>Tempo esta semana</h2><ul class="barras">${t.map(([n, m]) => `<li><span>${esc(n)}</span><b>${duracao(m)}</b><i><i style="width:${m / t[0][1] * 100}%"></i></i></li>`).join('')}</ul></section>` : ''}
     <section><h2>Gerir</h2><ul class="lista gerir"><li><button class="texto" data-a="candidaturas">Candidaturas<small>${E.candidaturas.length} no total</small></button></li><li><button class="texto" data-a="entregas">Entregas<small>${porFazer().length} por fazer</small></button></li><li><button class="texto" data-a="marcos">Marcos<small>${E.marcos.filter(m => m.data >= E.hoje).length} por chegar</small></button></li>
-      <li><button class="texto" data-a="pausas">Pausas<small>Viagem ou doença</small></button></li><li><button class="texto" data-a="copia">Guardar uma cópia<small>${E.config.ultimaCopia ? `Última: ${curta(E.config.ultimaCopia)}` : 'Ainda não há nenhuma'}</small></button></li></ul></section>`;
+      <li><button class="texto" data-a="pausas">Pausas<small>Viagem ou doença</small></button></li><li><button class="texto" data-a="copia">Guardar uma cópia<small>${E.config.ultimaCopia ? `Última: ${curta(E.config.ultimaCopia)}` : 'Ainda não há nenhuma'}</small></button></li></ul><p id="versao" class="sub"></p></section>`;
 }
 
 const datas = p => p.inicio === p.fim ? curta(p.inicio) : `${curta(p.inicio)} a ${curta(p.fim)}`;
