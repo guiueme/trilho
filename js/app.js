@@ -1,6 +1,6 @@
 import { $, E, ACOES, FORMULARIOS, TROCAS, carregar, fecharFolha, folha, recalcular, verDia } from './nucleo.js';
 import { baterRelogio, desenharHoje } from './hoje.js';
-import { desenharTrilho } from './trilho.js';
+import { desenharTrilho, mesAtual } from './trilho.js';
 import { desenharPeso } from './peso.js';
 import { copiaAtrasada, desenharSemana, revisaoPorFazer } from './semana.js';
 import * as R from './regras.js';
@@ -16,6 +16,7 @@ function desenhar() {
   $('#aviso-revisao').hidden = !(revisaoPorFazer() && [0, 6].includes(R.diasEntre(R.segundaDe(E.hoje), E.hoje)));
 }
 function abrirEcra(nome) {
+  if (nome === 'trilho') mesAtual();
   ecra = nome; document.body.dataset.ecra = nome;
   for (const n in ECRAS) $(`#e-${n}`).hidden = n !== nome;
   document.querySelectorAll('nav button').forEach(b => b.dataset.id === nome ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
@@ -23,16 +24,21 @@ function abrirEcra(nome) {
 }
 ACOES.ecra = abrirEcra;
 
+const PASSOS = ['marcar', 'minimo', 'comecar', 'acabar', 'riscar', 'entregar'];
+let ultimoPasso = -1e3, aEnviar = false;
 document.addEventListener('click', async e => {
   // Tocar em qualquer ponto da linha vale como tocar no círculo.
   const b = e.target.closest('[data-a]') || e.target.closest('.lista li')?.querySelector('.anel'); if (!b) return;
+  // Um toque duplo não pode marcar também o passo que aparece no mesmo sítio.
+  if (PASSOS.includes(b.dataset.a)) { if (e.timeStamp - ultimoPasso < 500) return; ultimoPasso = e.timeStamp; }
   verDia();
   await ACOES[b.dataset.a]?.(b.dataset.id, b);
   desenhar();
 });
 document.addEventListener('submit', async e => {
-  e.preventDefault(); verDia();
-  await FORMULARIOS[e.target.dataset.f]?.(e.target);
+  e.preventDefault(); if (aEnviar) return;
+  aEnviar = true; verDia();
+  try { await FORMULARIOS[e.target.dataset.f]?.(e.target); } finally { aEnviar = false; }
   desenhar();
 });
 document.addEventListener('change', async e => {

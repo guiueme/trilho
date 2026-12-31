@@ -15,9 +15,12 @@ const lerNumero = s => { const n = Number(String(s).trim().replace(',', '.')); r
 // Quantas vezes cumpri, nos últimos dias com a app em uso.
 function vezes(id, dias) {
   const inicio = Object.values(E.dias).filter(d => Object.values(d.feitos).some(Boolean)).map(d => d.id).sort()[0] || E.hoje;
-  const total = Math.min(dias, R.diasEntre(inicio, E.hoje) + 1);
-  let n = 0;
-  for (let i = 0; i < total; i++) if (E.dias[R.somarDias(E.hoje, -i)]?.feitos[id]) n++;
+  let n = 0, total = 0;
+  for (let i = 0; i < Math.min(dias, R.diasEntre(inicio, E.hoje) + 1); i++) {
+    const d = R.somarDias(E.hoje, -i), feito = E.dias[d]?.feitos[id];
+    if (R.emPausa(d, E.pausas) || (d === E.hoje && !feito)) continue;
+    total++; if (feito) n++;
+  }
   return { n, total };
 }
 
@@ -44,7 +47,8 @@ function grafico(pesos, t, objetivo) {
 function sugestao(t, faltaObjetivo) {
   if (t?.rapido) return '<div class="nota"><b>Estás a descer mais de 1 kg por semana há 3 semanas.</b> Fala com o teu médico, para confirmar que está tudo bem.</div>';
   if (!t?.estagnado || !faltaObjetivo) return '';
-  const pior = LIGADOS.map(id => ({ id, ...vezes(id, 21) })).sort((a, b) => a.n - b.n)[0];
+  const pior = LIGADOS.map(id => ({ id, ...vezes(id, 21) })).sort((a, b) => a.n / (a.total || 1) - b.n / (b.total || 1))[0];
+  if (!pior.total) return '';
   return `<div class="nota"><b>O peso está parado há 3 semanas. Muda só uma coisa:</b> ${esc(habito(pior.id).nome.toLowerCase())}. Cumpriste ${pior.n} de ${pior.total} dias. ${IDEIAS[pior.id]}</div>`;
 }
 
@@ -59,15 +63,15 @@ export function desenharPeso() {
     <button class="botao${esta ? ' leve' : ''}" data-a="pesar">${esta ? 'Corrigir a pesagem' : 'Registar a pesagem'}</button>
     ${p.length ? '<button class="ligacao" data-a="pesagens">Ver todas as pesagens</button>' : ''}
     ${sugestao(t, !objetivos.length || proximo)}
-    <section><h2>O que cumpri</h2><p class="sub">${vezes('casa', 28).total === 1 ? 'Hoje' : `Nos últimos ${vezes('casa', 28).total} dias`}</p>
-      <ul class="barras">${LIGADOS.map(id => { const v = vezes(id, 28); return `<li><span>${esc(habito(id).nome)}</span><b>${v.n} de ${v.total}</b><i><i style="width:${v.n / v.total * 100}%"></i></i></li>`; }).join('')}</ul></section>
+    <section><h2>O que cumpri</h2><p class="sub">Últimas 4 semanas, sem contar as pausas</p>
+      <ul class="barras">${LIGADOS.map(id => { const v = vezes(id, 28); return `<li><span>${esc(habito(id).nome)}</span><b>${v.total ? `${v.n} de ${v.total}` : 'sem dias'}</b><i><i style="width:${v.total ? v.n / v.total * 100 : 0}%"></i></i></li>`; }).join('')}</ul></section>
     <section><h2>Objetivos</h2>${objetivos.length ? `<ul class="lista">${objetivos.map(o => `<li><span>${kg(o.kg)}<small>${o.cumprido ? 'Cumprido' : ultimo ? `Faltam ${kg(Math.abs(o.kg - ultimo.kg))}` : ''}</small></span><button class="ligacao" data-a="apagar-objetivo" data-id="${o.id}" aria-label="Apagar objetivo ${kg(o.kg)}">Apagar</button></li>`).join('')}</ul>` : ''}
       <button class="ligacao" data-a="objetivo">Adicionar objetivo</button></section>`;
 }
 
 const campoKg = (nome, valor = '') => `<label>${nome}<input name="kg" inputmode="decimal" required maxlength="6" autocomplete="off" value="${valor}"></label>`;
 Object.assign(ACOES, {
-  pesar() { const x = E.pesos.find(q => q.id === R.segundaDe(E.hoje)); abrirFolha('Pesagem da semana', `<form data-f="peso">${campoKg('Peso, em kg', x ? decimal(x.kg) : '')}<button class="botao">Guardar</button></form>`); },
+  pesar() { const x = E.pesos.find(q => q.id === R.segundaDe(E.hoje)); abrirFolha('Pesagem da semana', `<form data-f="peso">${campoKg('Peso, em kg', x ? decimal(x.kg) : '')}<label>Dia<input type="date" name="dia" required max="${E.hoje}" value="${x?.dia || E.hoje}"></label><p class="sub">Fica guardada uma pesagem por semana.</p><button class="botao">Guardar</button></form>`); },
   pesagens() { abrirFolha('Pesagens', `<ul class="lista">${ordenados().reverse().map(x => `<li><span>${kg(x.kg)}<small>${R.porExtenso(x.dia, { day: 'numeric', month: 'long', year: 'numeric' })}</small></span><button class="ligacao" data-a="apagar-peso" data-id="${x.id}" aria-label="Apagar pesagem de ${curta(x.dia)}">Apagar</button></li>`).join('')}</ul>`); },
   async 'apagar-peso'(id) { const x = E.pesos.find(q => q.id === id); await tirar('pesos', id); fecharFolha(); aviso('Pesagem apagada.', () => repor('pesos', x)); },
   objetivo() {
@@ -78,7 +82,7 @@ Object.assign(ACOES, {
 });
 const invalido = x => { x.kg.setCustomValidity('Escreve o peso em kg, por exemplo 70,5'); x.kg.reportValidity(); x.kg.oninput = () => x.kg.setCustomValidity(''); };
 Object.assign(FORMULARIOS, {
-  async peso(x) { const n = lerNumero(x.kg.value); if (n === null) return invalido(x); await repor('pesos', { id: R.segundaDe(E.hoje), dia: E.hoje, kg: n }); fecharFolha(); },
+  async peso(x) { const n = lerNumero(x.kg.value); if (n === null) return invalido(x); await repor('pesos', { id: R.segundaDe(x.dia.value), dia: x.dia.value, kg: n }); fecharFolha(); },
   async objetivo(x) {
     const n = lerNumero(x.kg.value), u = ordenados().at(-1); if (n === null) return invalido(x);
     E.config.objetivosPeso.push({ id: `${Date.now()}`, kg: n, de: u.kg, desde: u.dia }); await gravarConfig(); fecharFolha();

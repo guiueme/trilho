@@ -1,5 +1,5 @@
 import * as R from './regras.js';
-import { $, E, ACOES, FORMULARIOS, TROCAS, abrirFolha, acrescentar, camposHumor, candidaturasDaSemana, curta, dia, esc, estado, fecharFolha, gravarConfig, gravarDia, linha, marcar, marcarMinimo, tirar, troca } from './nucleo.js';
+import { $, E, ACOES, FORMULARIOS, TROCAS, abrirFolha, acrescentar, camposHumor, candidaturasDaSemana, curta, dia, esc, estado, fecharFolha, gravarConfig, gravarDia, linha, marcar, marcarMinimo, minimosDe, tirar, troca } from './nucleo.js';
 
 // ---------- montanha ----------
 const f = n => n.toFixed(1);
@@ -51,7 +51,7 @@ function grau(d) {
   if (!r || d > E.hoje) return 0;
   const e = estado(d);
   if (e.cumprido) return 3;
-  const parte = r.mau ? R.MINIMOS.filter(m => r.minimos[m.id]).length / 3 : e.feitos / e.alvo;
+  const parte = r.mau ? minimosDe(d).length / 3 : e.feitos / e.alvo;
   return parte === 0 ? 0 : parte < .5 ? 1 : 2;
 }
 const TEXTO_GRAU = ['nada marcado', 'começado', 'quase', 'cumprido'];
@@ -73,6 +73,8 @@ function mapa() {
     <p class="sub legenda">Quanto mais verde, mais cumpriste. O ponto é o humor: quanto mais alto, melhor. Toca num dia para o corrigir.</p>`;
 }
 
+// Ao abrir o ecrã, volta ao mês atual.
+export const mesAtual = () => { ano = null; };
 export function desenharTrilho() {
   if (ano === null) { ano = Number(E.hoje.slice(0, 4)); mes = Number(E.hoje.slice(5, 7)) - 1; }
   const p = E.percurso, s = p.semanas.at(-1), novo = p.trocos > E.config.trocosVistos;
@@ -91,7 +93,7 @@ function folhaDia(d) {
   const r = dia(d), x = `data-dia="${d}"`, n = E.candidaturas.filter(c => c.dia === d).length;
   const pausa = R.emPausa(d, E.pausas);
   abrirFolha(R.porExtenso(d), `<p id="resumo-dia" class="sub">${resumo(d)}</p>${pausa ? '<p class="sub">Este dia está em pausa e não conta.</p>' : ''}
-    <ul class="lista">${(r.mau ? R.MINIMOS : E.config.habitos).map(h => linha(h, r.mau ? 'dia-minimo' : 'dia-marcar', (r.mau ? r.minimos : r.feitos)[h.id], x)).join('')}</ul>
+    <ul class="lista">${(r.mau ? R.MINIMOS : E.config.habitos).map(h => linha(h, r.mau ? 'dia-minimo' : 'dia-marcar', r.mau ? minimosDe(d).includes(h.id) : r.feitos[h.id], x)).join('')}</ul>
     ${troca('dia-mau', 'Dia mau', 'Conta só a versão mínima.', r.mau, x)}${troca('dia-folga', 'Folga', '', r.folga, x)}
     <div class="troca"><span>Candidaturas</span><span class="passo-a-passo"><button data-a="menos-cand" data-id="${d}" aria-label="Menos uma candidatura" ${n ? '' : 'disabled'}><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><b>${n}</b><button data-a="mais-cand" data-id="${d}" aria-label="Mais uma candidatura"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></span></div>
     <form data-f="dia" data-id="${d}">${camposHumor(r)}<button class="botao">Guardar</button></form>`);
@@ -99,7 +101,7 @@ function folhaDia(d) {
 function resumo(d) {
   const e = estado(d), r = dia(d);
   if (e.cumprido) return 'Dia cumprido.';
-  if (r.mau) return `${R.MINIMOS.filter(m => r.minimos[m.id]).length} de 3 na versão mínima.`;
+  if (r.mau) return `${minimosDe(d).length} de 3 na versão mínima.`;
   return e.feitos >= e.alvo ? 'Falta só o hábito das candidaturas.' : `${e.feitos} de ${e.alvo} para cumprir o dia.`;
 }
 // Mantém a posição da folha ao redesenhar.
@@ -108,7 +110,7 @@ function refazer(d) { const y = $('#folha').scrollTop, a = document.activeElemen
 Object.assign(ACOES, {
   mes(m) { mes = Number(m); }, ano(n) { ano += Number(n); }, dia: folhaDia,
   async 'dia-marcar'(id, b) { const d = b.dataset.dia, v = !dia(d).feitos[id]; await marcar(id, v, d); b.setAttribute('aria-pressed', v); $('#resumo-dia').textContent = resumo(d); },
-  async 'dia-minimo'(id, b) { const d = b.dataset.dia, v = !dia(d).minimos[id]; await marcarMinimo(id, v, d); b.setAttribute('aria-pressed', v); $('#resumo-dia').textContent = resumo(d); },
+  async 'dia-minimo'(id, b) { const d = b.dataset.dia; await marcarMinimo(id, !dia(d).minimos[id], d); b.setAttribute('aria-pressed', minimosDe(d).includes(id)); $('#resumo-dia').textContent = resumo(d); },
   async 'mais-cand'(d) { await acrescentar('candidaturas', { dia: d, quando: Date.now(), nota: '' }); refazer(d); },
   async 'menos-cand'(d) { const c = E.candidaturas.filter(x => x.dia === d).at(-1); if (c) await tirar('candidaturas', c.id); refazer(d); },
 });

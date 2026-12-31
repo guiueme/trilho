@@ -43,18 +43,22 @@ export function diaUtil(dia, folga = false) {
 export function alvoDoDia(nivel, util) { return util ? nivel : Math.max(2, nivel - 2); }
 
 export const MINIMOS = [
-  { id: 'andar', nome: '10 min a andar', tempo: true },
-  { id: 'candidatura', nome: '1 candidatura' },
-  { id: 'projeto', nome: '10 min de projeto', tempo: true, projeto: true },
+  { id: 'andar', nome: '10 min a andar', habito: 'caminhar', tempo: true },
+  { id: 'candidatura', nome: '1 candidatura', habito: 'candidaturas' },
+  { id: 'projeto', nome: '10 min de projeto', habito: 'projeto', tempo: true, projeto: true },
 ];
 
-// registo: { feitos, folga, mau, minimos }
-export function estadoDoDia(dia, registo, nivel, candidaturasObrigatorias = true) {
+// Na versão mínima conta também o que já se fez nesse dia: o hábito completo, ou uma candidatura somada.
+export function minimosFeitos(registo, candidaturas = 0) {
+  return MINIMOS.filter(m => registo.minimos[m.id] || registo.feitos[m.habito] || (m.id === 'candidatura' && candidaturas > 0)).map(m => m.id);
+}
+// registo: { feitos, folga, mau, minimos }. candidaturas: quantas foram somadas nesse dia.
+export function estadoDoDia(dia, registo, nivel, candidaturasObrigatorias = true, candidaturas = 0) {
   const util = diaUtil(dia, registo.folga);
   const alvo = alvoDoDia(nivel, util);
   const feitos = Object.values(registo.feitos).filter(Boolean).length;
   const faltaCandidaturas = util && candidaturasObrigatorias && !registo.feitos.candidaturas;
-  const minimo = Boolean(registo.mau) && MINIMOS.every(m => registo.minimos[m.id]);
+  const minimo = Boolean(registo.mau) && minimosFeitos(registo, candidaturas).length === MINIMOS.length;
   return { util, alvo, feitos, faltaCandidaturas, cumprido: minimo || (feitos >= alvo && !faltaCandidaturas) };
 }
 

@@ -42,6 +42,12 @@ test('dia mau fica cumprido com os 3 mínimos', () => {
   assert.equal(R.estadoDoDia('2027-01-04', reg([], { mau: true, minimos: m }), 8).cumprido, false);
   assert.equal(R.estadoDoDia('2027-01-04', reg([], { mau: true, minimos: { ...m, projeto: true } }), 8).cumprido, true);
 });
+test('dia mau conta o que já estava feito nesse dia', () => {
+  const r = reg(['caminhar'], { mau: true, minimos: { projeto: true } });
+  assert.deepEqual(R.minimosFeitos(r), ['andar', 'projeto']);
+  assert.equal(R.estadoDoDia('2027-01-04', r, 8, true, 0).cumprido, false);
+  assert.equal(R.estadoDoDia('2027-01-04', r, 8, true, 1).cumprido, true);
+});
 test('próximos passos respeitam a ordem e a hora', () => {
   const h = [{ id: 'a', ate: '10:30' }, { id: 'b' }, { id: 'c', das: '13:00' }, { id: 'd' }];
   const ids = (hora, feitos = {}) => R.proximos(h, feitos, new Date(2027, 0, 4, hora, 0)).map(x => x.id).join('');

@@ -1,5 +1,5 @@
 import * as R from './regras.js';
-import { $, E, HUMORES, ACOES, FORMULARIOS, TROCAS, aberta, abrirFolha, acrescentar, anel, aviso, camposHumor, candidaturasDaSemana, curta, desfazer, dia, esc, estado, fecharFolha, gravar, gravarConfig, gravarDia, habito, linha, marcar, marcarMinimo, tirar, troca } from './nucleo.js';
+import { $, E, HUMORES, ACOES, FORMULARIOS, TROCAS, aberta, abrirFolha, acrescentar, anel, aviso, camposHumor, candidaturasDaSemana, curta, desfazer, dia, esc, estado, fecharFolha, gravar, gravarConfig, gravarDia, habito, limparAviso, linha, minimosDe, marcar, marcarMinimo, tirar, troca } from './nucleo.js';
 
 const ESQUECIDO = 3 * 3600e3; // acima disto, confirma o tempo ao acabar
 
@@ -26,12 +26,12 @@ const relogio = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.f
 
 function grande(h, acao) {
   return `<div class="nome"><h1>${esc(h.nome)}</h1>${h.tempo ? anel(acao, h.id, h.nome, false) : ''}</div>
-    <button class="botao" data-a="${h.tempo ? 'comecar' : acao}" data-id="${h.id}"${acao === 'minimo' ? ' data-min="1"' : ''}>${h.tempo ? 'Comecei' : 'Feito'}</button>`;
+    <button class="botao" data-a="${h.tempo ? 'comecar' : acao}" data-id="${h.id}"${acao === 'minimo' ? ' data-min="1"' : ''}>${h.tempo ? 'Comecei' : h.id === 'candidatura' ? 'Escrever a candidatura' : 'Feito'}</button>`;
 }
 
 function desenharAgora() {
-  const d = dia(), s = aberta(), e = estado();
-  let falta = d.mau ? R.MINIMOS.filter(m => !d.minimos[m.id]) : R.proximos(E.config.habitos, d.feitos, new Date(), e.util);
+  const d = dia(), s = aberta(), e = estado(), minimos = minimosDe();
+  let falta = d.mau ? R.MINIMOS.filter(m => !minimos.includes(m.id)) : R.proximos(E.config.habitos, d.feitos, new Date(), e.util);
   const acao = d.mau ? 'minimo' : 'marcar';
   let html = '';
   if (s) {
@@ -50,7 +50,7 @@ function desenharAgora() {
   const lista = falta.slice(0, 2);
   $('#agora').innerHTML = html + (lista.length ? `<ul class="lista">${lista.map(h => linha(h, acao, false, '', !s && (d.mau ? 'min' : 'sim'))).join('')}</ul>` : '');
 
-  const feitosMin = R.MINIMOS.filter(m => d.minimos[m.id]).length;
+  const feitosMin = minimos.length;
   const texto = d.mau ? (e.cumprido ? 'Dia cumprido' : `${feitosMin} de 3 na versão mínima`)
     : e.cumprido ? 'Dia cumprido'
       : e.feitos >= e.alvo ? `Falta ${esc(habito('candidaturas').nome)} para cumprir o dia`
@@ -108,9 +108,9 @@ const FOLHAS = {
     abrirFolha('Projeto', `${E.projetos.length ? `<ul class="lista">${E.projetos.map(p => `<li><button class="texto" data-a="usar-projeto" data-id="${p.id}">${esc(p.nome)}</button></li>`).join('')}</ul>` : ''}
       <form data-f="projeto"><label>Novo projeto<input name="nome" required maxlength="60" autocomplete="off"></label><button class="botao">Usar este projeto</button></form>`);
   },
-  candidatura(c) {
-    abrirFolha('Candidatura somada', `<p>${candidaturasDaSemana()} de ${R.META_CANDIDATURAS} esta semana.</p><form data-f="candidatura" data-id="${c.id}"><label>Empresa ou nota (opcional)<input name="nota" maxlength="120" autocomplete="off"></label>
-      <button class="botao">Guardar</button></form><button class="ligacao" data-a="anular-candidatura" data-id="${c.id}">Anular esta candidatura</button><button class="ligacao" data-a="candidaturas">Ver todas</button>`);
+  candidatura() {
+    abrirFolha('Nova candidatura', `<form data-f="candidatura"><label>Empresa ou nota (opcional)<input name="nota" maxlength="120" autocomplete="off"></label>
+      <button class="botao">Guardar</button></form><button class="ligacao" data-a="candidaturas">Ver todas</button>`);
   },
   descarrilei() {
     abrirFolha('O que aconteceu?', `<div class="opcoes">${Object.entries(DESVIOS).map(([id, d]) => `<button data-a="desvio" data-id="${id}">${d.nome}</button>`).join('')}</div>`);
@@ -120,10 +120,10 @@ const FOLHAS = {
   },
   fechar() {
     const d = dia(), falta = E.config.habitos.filter(h => !d.feitos[h.id]);
-    const minimos = R.MINIMOS.filter(m => !d.minimos[m.id]);
-    const itens = d.mau ? minimos.map(h => linha(h, 'minimo-fecho', false)) : falta.map(h => linha(h, 'marcar-fecho', false));
+    const minimos = R.MINIMOS.filter(m => !minimosDe().includes(m.id)), x = `data-dia="${E.hoje}"`;
+    const itens = d.mau ? minimos.map(h => linha(h, 'minimo-fecho', false, x)) : falta.map(h => linha(h, 'marcar-fecho', false, x));
     abrirFolha('Fechar o dia', `${itens.length ? `<p class="sub">Fizeste mais algum?</p><ul class="lista">${itens.join('')}</ul>` : ''}
-      <form data-f="fechar">${camposHumor(d)}<button class="botao">Fechar o dia</button></form>`);
+      <form data-f="fechar" data-id="${E.hoje}">${camposHumor(d)}<button class="botao">Fechar o dia</button></form>`);
   },
 };
 
@@ -141,6 +141,7 @@ async function comecar(id, minimo) {
   if (aberta()) return aviso('Já tens um passo a decorrer. Acaba esse primeiro.');
   const h = minimo ? R.MINIMOS.find(m => m.id === id) : habito(id);
   const usaProjeto = Boolean(h.projeto);
+  limparAviso(); // já não se pode anular o passo anterior sem ficar com dois a decorrer
   await acrescentar('sessoes', { dia: E.hoje, habito: id, minimo: Boolean(minimo), nome: h.nome, comProjeto: usaProjeto, projeto: usaProjeto ? E.config.projeto || '' : '', inicio: Date.now(), fim: null });
 }
 async function acabar(s, fim = Date.now()) {
@@ -157,24 +158,14 @@ Object.assign(ACOES, {
   fechar: () => FOLHAS.fechar(), descarrilei: () => FOLHAS.descarrilei(), 'fechar-folha': fecharFolha,
   'editar-um': id => FOLHAS.editarUm(id),
   async marcar(id) { await marcar(id, true); aviso(`${habito(id).nome}: feito.`, () => marcar(id, false)); },
-  async minimo(id) { await marcarMinimo(id, true); aviso('Feito.', () => marcarMinimo(id, false)); },
+  async minimo(id) { if (id === 'candidatura') return FOLHAS.candidatura(); await marcarMinimo(id, true); aviso('Feito.', () => marcarMinimo(id, false)); },
   async 'marcar-lista'(id, b) { const v = !dia().feitos[id]; await marcar(id, v); b.setAttribute('aria-pressed', v); b.closest('li').querySelector('[data-a=comecar]')?.toggleAttribute('hidden', v); },
-  async 'marcar-fecho'(id, b) { const v = !dia().feitos[id]; await marcar(id, v); b.setAttribute('aria-pressed', v); },
-  async 'minimo-fecho'(id, b) { const v = !dia().minimos[id]; await marcarMinimo(id, v); b.setAttribute('aria-pressed', v); },
+  async 'marcar-fecho'(id, b) { const d = b.dataset.dia, v = !dia(d).feitos[id]; await marcar(id, v, d); b.setAttribute('aria-pressed', v); },
+  async 'minimo-fecho'(id, b) { const d = b.dataset.dia, v = !dia(d).minimos[id]; await marcarMinimo(id, v, d); b.setAttribute('aria-pressed', v); },
   async comecar(id, b) { await comecar(id, b.dataset.min); fecharFolha(); },
   async acabar() { const s = aberta(); if (!s) return; if (Date.now() - s.inicio > ESQUECIDO) FOLHAS.tempo(s); else await acabar(s); },
   async cancelar() { const s = aberta(); if (!s) return; await tirar('sessoes', s.id); aviso('Tempo cancelado.', async () => { E.sessoes.push(s); await gravar('sessoes', s); }); },
-  async candidatura() {
-    const c = await acrescentar('candidaturas', { dia: E.hoje, quando: Date.now(), nota: '' });
-    if (dia().mau && !dia().minimos.candidatura) { c.marcouMinimo = true; await gravar('candidaturas', c); await marcarMinimo('candidatura', true); }
-    FOLHAS.candidatura(c);
-  },
-  async 'anular-candidatura'(id) {
-    const c = E.candidaturas.find(x => x.id === id);
-    await tirar('candidaturas', id);
-    if (c?.marcouMinimo) await marcarMinimo('candidatura', false, c.dia);
-    fecharFolha();
-  },
+  candidatura: () => FOLHAS.candidatura(),
   async riscar(id) { const r = E.recados.find(x => x.id === id); r.riscado = r.riscado ? null : E.hoje; await gravar('recados', r); },
   async 'apagar-marco'(id) { const m = E.marcos.find(x => x.id === id); await tirar('marcos', id); fecharFolha(); aviso(`${m.nome}: apagado.`, async () => { E.marcos.push(m); await gravar('marcos', m); }); },
   async 'usar-projeto'(id) { await usarProjeto(E.projetos.find(p => p.id === id).nome); },
@@ -187,7 +178,7 @@ Object.assign(ACOES, {
     dia().descarrilei.push({ id, quando: Date.now() });
     if (id === 'mau') { dia().mau = true; await gravarDia(); fecharFolha(); return; }
     await gravarDia();
-    const d = DESVIOS[id], h = R.proximos(E.config.habitos, dia().feitos, new Date(), estado().util)[0];
+    const d = DESVIOS[id], h = aberta() || R.proximos(E.config.habitos, dia().feitos, new Date(), estado().util)[0];
     const comBotao = d.comecar && h?.tempo && !aberta();
     abrirFolha(d.nome, `<p class="passo">${h || !d.comecar ? d.texto(h ? esc(h.nome) : '') : 'Já fizeste tudo o que havia para hoje. Podes descansar.'}</p>
       <button class="botao" data-a="${comBotao ? 'comecar' : 'fechar-folha'}" data-id="${h?.id || ''}">${comBotao ? 'Comecei' : 'Vou fazer isto'}</button>`);
@@ -209,7 +200,10 @@ Object.assign(FORMULARIOS, {
     if (!E.projetos.some(p => p.nome === nome)) await acrescentar('projetos', { nome });
     await usarProjeto(nome);
   },
-  async candidatura(f) { const c = E.candidaturas.find(x => x.id === f.dataset.id); c.nota = f.nota.value.trim(); await gravar('candidaturas', c); fecharFolha(); },
+  async candidatura(f) {
+    const c = await acrescentar('candidaturas', { dia: E.hoje, quando: Date.now(), nota: f.nota.value.trim() });
+    fecharFolha(); aviso(`Candidatura guardada. ${candidaturasDaSemana()} de ${R.META_CANDIDATURAS} esta semana.`, () => tirar('candidaturas', c.id));
+  },
   async habito(f) {
     const h = habito(f.dataset.id), nome = f.nome.value.trim(); if (!nome) return;
     Object.assign(h, { nome, das: f.das.value, ate: f.ate.value, tempo: f.tempo.checked, soUteis: f.soUteis.checked });
@@ -217,8 +211,9 @@ Object.assign(FORMULARIOS, {
   },
   async tempo(f) { const s = aberta(); if (s) await acabar(s, s.inicio + Number(f.min.value) * 60e3); fecharFolha(); },
   async fechar(f) {
-    Object.assign(dia(), { humor: Number(f.humor.value) || null, boa: f.boa.value.trim(), fechado: Date.now() });
-    await gravarDia(); fecharFolha();
+    const d = f.dataset.id;
+    Object.assign(dia(d), { humor: Number(f.humor.value) || null, boa: f.boa.value.trim(), fechado: Date.now() });
+    await gravarDia(d); fecharFolha();
   },
 });
 Object.assign(TROCAS, {

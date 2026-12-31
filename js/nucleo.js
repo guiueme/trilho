@@ -55,9 +55,11 @@ const nivelEm = d => E.percurso?.semanas.find(s => s.segunda === R.segundaDe(d))
 export function dia(d = E.hoje) {
   return E.dias[d] ||= { id: d, feitos: {}, minimos: {}, mau: false, folga: false, nivel: nivelEm(d), obrigatorias: E.config.candidaturasObrigatorias, descarrilei: [] };
 }
+export const candidaturasDe = d => E.candidaturas.filter(c => c.dia === d).length;
+export const minimosDe = (d = E.hoje) => R.minimosFeitos(dia(d), candidaturasDe(d));
 export function estado(d = E.hoje, nivel = nivelEm(d)) {
   const r = E.dias[d] || { feitos: {}, minimos: {} };
-  return R.estadoDoDia(d, r, r.nivel ?? nivel, r.obrigatorias ?? E.config.candidaturasObrigatorias);
+  return R.estadoDoDia(d, r, r.nivel ?? nivel, r.obrigatorias ?? E.config.candidaturasObrigatorias, candidaturasDe(d));
 }
 export function recalcular() {
   E.percurso = R.percurso({ hoje: E.hoje, pausas: E.pausas, ganhas: E.config.ganhas, cumprido: (d, n) => Boolean(E.dias[d]) && estado(d, n).cumprido });
@@ -97,13 +99,14 @@ folha.addEventListener('close', () => document.body.append($('#aviso')));
 folha.addEventListener('click', e => { if (e.target === folha) fecharFolha(); });
 
 let relogioAviso, anular = null;
-export async function desfazer() { const f = anular; anular = null; $('#aviso').classList.remove('ver'); if (f) await f(); }
+export function limparAviso() { anular = null; $('#aviso').classList.remove('ver'); }
+export async function desfazer() { const f = anular; limparAviso(); if (f) await f(); }
 export function aviso(texto, comAnular = null) {
   anular = comAnular;
   (folha.open ? folha : document.body).append($('#aviso')); // por cima da folha, se estiver aberta
   $('#aviso').innerHTML = `<span>${esc(texto)}</span>${comAnular ? '<button data-a="anular">Anular</button>' : ''}`;
   $('#aviso').classList.add('ver');
   clearTimeout(relogioAviso);
-  relogioAviso = setTimeout(() => { $('#aviso').classList.remove('ver'); anular = null; }, 6000);
+  relogioAviso = setTimeout(limparAviso, 6000);
 }
 
