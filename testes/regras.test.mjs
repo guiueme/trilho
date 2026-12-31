@@ -56,6 +56,77 @@ test('quando um marco passa, mostra o seguinte', () => {
   assert.equal(R.proximoMarco(m, '2027-01-11').nome, 'b');
   assert.equal(R.proximoMarco(m, '2027-02-02'), null);
 });
+// Ajuda: percurso com uma lista de dias cumpridos.
+const dias = (inicio, n) => Array.from({ length: n }, (_, i) => R.somarDias(inicio, i));
+const andar = (hoje, cumpridos, extra = {}) => { const c = new Set(cumpridos); return R.percurso({ hoje, cumprido: d => c.has(d), ...extra }); };
+
+test('semana incompleta: proporção arredondada, com mínimo de 3 dias', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map(R.precisos), [null, null, null, 2, 3, 4, 4, 5]);
+});
+test('nível: 5 sobe, 2 desce, entre 3 e 8', () => {
+  assert.equal(R.nivelSeguinte(4, 5, 7), 5);
+  assert.equal(R.nivelSeguinte(4, 4, 7), 4);
+  assert.equal(R.nivelSeguinte(4, 3, 7), 4);
+  assert.equal(R.nivelSeguinte(4, 2, 7), 3);
+  assert.equal(R.nivelSeguinte(3, 0, 7), 3);
+  assert.equal(R.nivelSeguinte(8, 7, 7), 8);
+  assert.equal(R.nivelSeguinte(5, 0, 6), 5);
+  assert.equal(R.nivelSeguinte(5, 5, 6), 6);
+});
+test('primeira semana: 3 dias disponíveis, 2 chegam, e o ensaio não conta', () => {
+  assert.equal(andar('2026-12-31', dias('2026-12-28', 4)).trocos, 0);
+  assert.equal(andar('2027-01-03', ['2027-01-01']).trocos, 0);
+  const p = andar('2027-01-03', [...dias('2026-12-28', 4), '2027-01-01', '2027-01-03']);
+  assert.equal(p.trocos, 1);
+  assert.equal(p.semanas[0].cumpridos, 2);
+  assert.equal(andar('2027-01-04', dias('2027-01-01', 3)).nivel, 3);
+});
+test('o nível só muda à segunda-feira', () => {
+  const c = dias('2027-01-04', 5);
+  assert.equal(andar('2027-01-10', c).nivel, 3);
+  assert.equal(andar('2027-01-11', c).nivel, 4);
+  assert.equal(andar('2027-01-18', c).nivel, 3);
+});
+test('um ano perfeito chega ao cume e ao nível 8', () => {
+  const p = andar('2027-12-31', dias(R.INICIO, 365));
+  assert.equal(p.trocos, 53); assert.equal(p.nivel, 8); assert.equal(p.melhor, 365);
+});
+test('se faltar uma semana, o trilho continua em 2028', () => {
+  const c = dias(R.INICIO, 400).filter(d => R.segundaDe(d) !== '2027-06-07');
+  assert.equal(andar('2027-12-31', c).trocos, 52);
+  assert.equal(andar('2028-01-09', c).trocos, 53);
+});
+test('o trilho nunca desce, mesmo depois de corrigir um dia', () => {
+  assert.equal(andar('2027-01-11', [], { ganhas: ['2027-01-04'] }).trocos, 1);
+  assert.equal(andar('2027-01-11', dias('2027-01-04', 5), { ganhas: ['2027-01-04'] }).trocos, 1);
+});
+test('pausa congela nível, sequência e trilho', () => {
+  const antes = dias('2027-01-04', 12), pausas = [{ inicio: '2027-01-16', fim: '2027-01-31' }];
+  const p = andar('2027-02-01', antes, { pausas });
+  assert.equal(p.seguidos, 12); assert.equal(p.nivel, 5); assert.equal(p.trocos, 2);
+  assert.equal(p.semanas.at(-2).alvo, null);
+  assert.equal(andar('2027-02-01', antes).seguidos, 0);
+});
+test('dias seguidos: hoje por cumprir não quebra, ontem por cumprir quebra', () => {
+  assert.equal(andar('2027-01-06', dias('2027-01-04', 2)).seguidos, 2);
+  const p = andar('2027-01-07', dias('2027-01-04', 2));
+  assert.equal(p.seguidos, 0); assert.equal(p.melhor, 2);
+});
+const pesagens = (...kg) => kg.map((k, i) => ({ dia: R.somarDias('2027-01-04', i * 7), kg: k }));
+test('peso: estagnado, a descer depressa e sem dados que cheguem', () => {
+  assert.equal(R.tendenciaPeso(pesagens(50, 50.1)), null);
+  assert.equal(R.tendenciaPeso(pesagens(50, 50.1, 49.9, 50)).estagnado, true);
+  assert.equal(R.tendenciaPeso(pesagens(50, 49.7, 49.4, 49)).estagnado, false);
+  assert.equal(R.tendenciaPeso(pesagens(50, 48.8, 47.5, 46.3)).rapido, true);
+  assert.equal(R.tendenciaPeso(pesagens(50, 49.2, 48.4, 47.6)).rapido, false);
+  assert.equal(R.tendenciaPeso(pesagens(50, 48, 46)), null);
+});
+test('objetivo de peso funciona nos dois sentidos', () => {
+  const o = { kg: 48, de: 50, desde: '2027-01-04' };
+  assert.equal(R.objetivoCumprido(o, pesagens(50, 49)), false);
+  assert.equal(R.objetivoCumprido(o, pesagens(50, 48)), true);
+  assert.equal(R.objetivoCumprido({ ...o, kg: 52 }, pesagens(50, 52.1)), true);
+});
 test('a versão do modo offline corresponde aos ficheiros', () => {
   const raiz = new URL('../', import.meta.url), sw = readFileSync(new URL('sw.js', raiz), 'utf8');
   const lista = [...sw.match(/FICHEIROS = \[(.*?)\]/s)[1].matchAll(/'(.+?)'/g)].map(m => m[1]).filter(f => f !== './');

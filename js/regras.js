@@ -69,3 +69,63 @@ export function proximos(habitos, feitos, agora = new Date()) {
 export function proximoMarco(marcos, dia) {
   return marcos.filter(m => m.data >= dia).sort((a, b) => a.data.localeCompare(b.data))[0] || null;
 }
+
+// ---------- semanas, nível, trilho e sequência ----------
+export const TROCOS = 53;
+export const NIVEL_MAXIMO = 8;
+const PROPORCAO = 5 / 7;
+
+export const emPausa = (dia, pausas) => pausas.find(p => dia >= p.inicio && dia <= p.fim) || null;
+// Dias a cumprir para a semana contar. null: a semana não conta, nem a favor nem contra.
+export function precisos(disponiveis) {
+  return disponiveis < 3 ? null : Math.round(disponiveis * PROPORCAO);
+}
+export function nivelSeguinte(nivel, cumpridos, disponiveis) {
+  if (cumpridos >= 5) return Math.min(NIVEL_MAXIMO, nivel + 1);
+  if (disponiveis === 7 && cumpridos <= 2) return Math.max(NIVEL_INICIAL, nivel - 1);
+  return nivel;
+}
+
+// Conta tudo a partir dos dias guardados.
+// cumprido(dia, nivelDaSemana) diz se o dia ficou cumprido. ganhas: segundas-feiras já contadas (o trilho nunca desce).
+export function percurso({ hoje, cumprido, pausas = [], ganhas = [] }) {
+  const semanas = [], conta = new Set(ganhas);
+  let nivel = NIVEL_INICIAL, seguidos = 0, melhor = 0;
+  for (let s = segundaDe(INICIO); s <= hoje; s = somarDias(s, 7)) {
+    const dias = Array.from({ length: 7 }, (_, i) => somarDias(s, i)).filter(d => d >= INICIO && !emPausa(d, pausas));
+    let cumpridos = 0;
+    for (const d of dias) {
+      if (d > hoje) break;
+      if (cumprido(d, nivel)) { cumpridos++; seguidos++; melhor = Math.max(melhor, seguidos); }
+      else if (d < hoje) seguidos = 0; // hoje ainda pode ser cumprido
+    }
+    const alvo = precisos(dias.length), ganha = alvo !== null && cumpridos >= alvo, fechada = somarDias(s, 6) < hoje;
+    if (ganha) conta.add(s);
+    semanas.push({ segunda: s, nivel, cumpridos, disponiveis: dias.length, alvo, ganha, fechada });
+    if (fechada) nivel = nivelSeguinte(nivel, cumpridos, dias.length);
+  }
+  return { nivel, seguidos, melhor, semanas, trocos: Math.min(TROCOS, conta.size) };
+}
+
+// ---------- peso ----------
+// pesos: [{ dia, kg }]. Olha para as pesagens das últimas 3 semanas (4 pesagens semanais).
+export function tendenciaPeso(pesos) {
+  const p = [...pesos].sort((a, b) => a.dia.localeCompare(b.dia));
+  const fim = p.at(-1);
+  if (!fim) return null;
+  const janela = p.map(x => ({ x: diasEntre(fim.dia, x.dia) / 7, y: x.kg })).filter(q => q.x >= -3.9);
+  if (janela.length < 3 || janela[0].x > -2.1) return null;
+  const mx = janela.reduce((s, q) => s + q.x, 0) / janela.length, my = janela.reduce((s, q) => s + q.y, 0) / janela.length;
+  const porSemana = janela.reduce((s, q) => s + (q.x - mx) * (q.y - my), 0) / janela.reduce((s, q) => s + (q.x - mx) ** 2, 0);
+  const completa = janela[0].x <= -2.7;
+  return {
+    porSemana,
+    inicio: { dia: somarDias(fim.dia, Math.round(janela[0].x * 7)), kg: my + porSemana * (janela[0].x - mx) },
+    fim: { dia: fim.dia, kg: my - porSemana * mx },
+    rapido: completa && porSemana < -1,
+    estagnado: completa && Math.abs(porSemana * 3) < 0.3,
+  };
+}
+export function objetivoCumprido(objetivo, pesos) {
+  return pesos.some(p => p.dia >= objetivo.desde && (objetivo.de >= objetivo.kg ? p.kg <= objetivo.kg : p.kg >= objetivo.kg));
+}

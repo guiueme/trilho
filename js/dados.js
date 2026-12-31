@@ -7,6 +7,7 @@ const MIGRACOES = [
     db.createObjectStore('dias', { keyPath: 'id' });
     for (const s of ['sessoes', 'candidaturas', 'recados', 'marcos', 'projetos']) db.createObjectStore(s, { keyPath: 'id' });
   },
+  db => { for (const s of ['pesos', 'entregas', 'revisoes', 'pausas']) db.createObjectStore(s, { keyPath: 'id' }); },
 ];
 
 let db = null;
