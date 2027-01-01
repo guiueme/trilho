@@ -62,7 +62,8 @@ export function estadoDoDia(dia, registo, nivel, candidaturasObrigatorias = true
   return { util, alvo, feitos, faltaCandidaturas, cumprido: minimo || (feitos >= alvo && !faltaCandidaturas) };
 }
 
-const minutos = h => { const [a, b] = h.split(':').map(Number); return (a < HORA_VIRAGEM ? a + 24 : a) * 60 + b; };
+// Minutos do dia. As horas antes das 4h ainda são do dia anterior: 1h conta como 25h.
+export const minutos = h => { const [a, b] = h.split(':').map(Number); return (a < HORA_VIRAGEM ? a + 24 : a) * 60 + b; };
 // Hábitos de trabalho: em dias de folga não são prioridade. Pode mudar-se em cada hábito.
 const DE_TRABALHO = ['trabalho', 'candidaturas', 'projeto'];
 export const soDiasUteis = h => h.soUteis ?? DE_TRABALHO.includes(h.id);
@@ -72,6 +73,14 @@ export function proximos(habitos, feitos, agora = new Date(), util = true) {
   const naHora = h => (!h.das || t >= minutos(h.das)) && (!h.ate || t < minutos(h.ate));
   const grupo = h => (!util && soDiasUteis(h) ? 2 : naHora(h) ? 0 : 1);
   return habitos.filter(h => !feitos[h.id]).sort((a, b) => grupo(a) - grupo(b));
+}
+// Os hábitos a mostrar em destaque: os que o dia pede, no mínimo 5, pela ordem da lista. Não mudam ao longo do dia,
+// e os que já estão feitos aparecem sempre. Nas folgas, os de trabalho ficam para o fim.
+export const DESTAQUE = 5;
+export function habitosDoDia(habitos, feitos, { util, alvo, faltaCandidaturas }) {
+  const peso = h => (util ? (h.id === 'candidaturas' && (faltaCandidaturas || feitos.candidaturas) ? 0 : 1) : soDiasUteis(h) ? 1 : 0);
+  const primeiros = [...habitos].sort((a, b) => peso(a) - peso(b)).slice(0, Math.max(DESTAQUE, alvo));
+  return habitos.filter(h => primeiros.includes(h) || feitos[h.id]);
 }
 export function proximoMarco(marcos, dia) {
   return marcos.filter(m => m.data >= dia).sort((a, b) => a.data.localeCompare(b.data))[0] || null;
@@ -136,3 +145,16 @@ export function tendenciaPeso(pesos) {
 export function objetivoCumprido(objetivo, pesos) {
   return pesos.some(p => p.dia >= objetivo.desde && (objetivo.de >= objetivo.kg ? p.kg <= objetivo.kg : p.kg >= objetivo.kg));
 }
+
+// ---------- luz ----------
+// Hora de luz para a cena: 7 é o nascer do sol, 13 o meio do dia, 18.75 o pôr do sol. Calculada para o centro de Portugal.
+export function horaDeLuz(agora = new Date()) {
+  const ano = agora.getFullYear(), n = Math.round((new Date(ano, agora.getMonth(), agora.getDate(), 12) - new Date(ano, 0, 1, 12)) / 864e5);
+  const inclinacao = -23.44 * Math.cos((n + 10) * 2 * Math.PI / 365) * Math.PI / 180, lat = 39.5 * Math.PI / 180;
+  const meioDia = 12.55 - agora.getTimezoneOffset() / 60, meio = Math.acos(-Math.tan(lat) * Math.tan(inclinacao)) * 12 / Math.PI + .08;
+  const h = (agora.getHours() < HORA_VIRAGEM ? 24 : 0) + agora.getHours() + agora.getMinutes() / 60;
+  const pontos = [[0, 5], [meioDia - meio - .8, 6], [meioDia - meio, 7], [meioDia, 13], [meioDia + meio, 18.75], [meioDia + meio + 1.2, 21.5], [28, 23]];
+  const i = pontos.findIndex(p => h <= p[0]), [a, b] = [pontos[i - 1], pontos[i]];
+  return a[1] + (b[1] - a[1]) * (h - a[0]) / (b[0] - a[0]);
+}
+export const eNoite = luz => luz < 6.75 || luz >= 19;

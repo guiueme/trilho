@@ -1,8 +1,9 @@
 // Estado em memória, gravação e peças comuns aos ecrãs.
 import * as R from './regras.js';
 import * as D from './dados.js';
+import { estimar } from './planeador.js';
 
-const HABITOS = [
+export const HABITOS = [
   { id: 'trabalho', nome: 'A trabalhar até às 10h30', ate: '10:30' },
   { id: 'caminhar', nome: 'Caminhar 25 min', tempo: true },
   { id: 'candidaturas', nome: 'Candidaturas 1h', tempo: true },
@@ -15,7 +16,7 @@ const HABITOS = [
   { id: 'amanha', nome: 'Escolher a entrega de amanhã', das: '17:00' },
 ];
 export const HUMORES = ['Em baixo', 'Assim-assim', 'Normal', 'Bem', 'Muito bem'];
-export const TABELAS = ['sessoes', 'candidaturas', 'recados', 'marcos', 'projetos', 'pesos', 'entregas', 'revisoes', 'pausas'];
+export const TABELAS = ['sessoes', 'candidaturas', 'recados', 'marcos', 'projetos', 'pesos', 'entregas', 'revisoes', 'pausas', 'tarefas'];
 
 export const $ = s => document.querySelector(s);
 export const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -31,10 +32,25 @@ export async function carregar() {
   for (const t of TABELAS) E[t] = await D.todos(t);
   E.recados.sort((a, b) => a.id.localeCompare(b.id));
   for (const d of await D.todos('dias')) E.dias[d.id] = d;
-  const base = { id: 'geral', candidaturasObrigatorias: true, projeto: '', habitos: HABITOS, ganhas: [], objetivosPeso: [], ultimaCopia: null, trocosVistos: 0 };
+  const base = { id: 'geral', candidaturasObrigatorias: true, projeto: '', habitos: HABITOS, ganhas: [], objetivosPeso: [], ultimaCopia: null, trocosVistos: 0, plano: null, recadosPassados: false };
   E.config = { ...base, ...(await D.todos('config')).find(c => c.id === 'geral') };
+  try { await passarRecados(); } catch (e) { console.error(e); } // fica para a próxima abertura
   return guarda;
 }
+// Os recados passam a tarefas, uma só vez. Os originais ficam guardados tal como estavam.
+async function passarRecados() {
+  if (E.config.recadosPassados) return;
+  for (const [i, r] of E.recados.entries()) {
+    if (E.tarefas.some(t => t.id === r.id)) continue;
+    const t = novaTarefa({ texto: r.texto, min: estimar(r.texto), feita: r.riscado || null, criada: r.criado || E.hoje, ordem: i });
+    t.id = r.id; E.tarefas.push(t);
+    await D.guardar('tarefas', t);
+  }
+  E.config.recadosPassados = true;
+  await D.guardar('config', E.config);
+}
+// mexida: último dia em que se mexeu na tarefa. Ao fim de 14 dias parada, a app pergunta o que fazer.
+export const novaTarefa = x => ({ dia: null, hora: null, parte: null, repete: null, minDito: false, feita: null, adiada: null, criada: E.hoje, mexida: E.hoje, ordem: Date.now(), ...x });
 
 // ---------- gravar ----------
 export async function gravar(tabela, item) {

@@ -1,72 +1,112 @@
 import * as R from './regras.js';
-import { $, E, HUMORES, ACOES, FORMULARIOS, TROCAS, aberta, abrirFolha, acrescentar, anel, aviso, camposHumor, candidaturasDaSemana, curta, desfazer, dia, esc, estado, fecharFolha, gravar, gravarConfig, gravarDia, habito, limparAviso, linha, minimosDe, marcar, marcarMinimo, tirar, troca } from './nucleo.js';
+import { TEXTO_GRAU, grau } from './ano.js';
+import { entregaAtual, prazo } from './semana.js';
+import { desenharCena } from './cena.js';
+import { desenharTarefasHoje, refazerDia } from './tarefas.js';
+import { $, E, HABITOS, HUMORES, ACOES, FORMULARIOS, TROCAS, aberta, abrirFolha, acrescentar, aviso, camposHumor, candidaturasDaSemana, curta, desfazer, dia, esc, estado, fecharFolha, gravar, gravarConfig, gravarDia, habito, limparAviso, linha, minimosDe, marcar, marcarMinimo, tirar, troca } from './nucleo.js';
 
 const ESQUECIDO = 3 * 3600e3; // acima disto, confirma o tempo ao acabar
 
-// ---------- ecrã ----------
-function desenharMarco() {
-  const m = R.proximoMarco(E.marcos, E.hoje);
-  const n = m && R.diasEntre(E.hoje, m.data);
-  $('#marco').innerHTML = m
-    ? `<strong>${n === 0 ? 'É hoje' : n === 1 ? 'Amanhã' : `${n} dias`}</strong><span>${n > 1 ? 'até ' : ''}${esc(m.nome)}</span>`
-    : '<strong class="vazio">Próximo marco</strong><span class="sub">Adicionar nome e data</span>';
-  // O sol acompanha a hora do dia.
-  const h = new Date().getHours() + new Date().getMinutes() / 60;
-  const t = Math.min(1, Math.max(0, (h - 7) / 13));
-  $('#sol').setAttribute('transform', `translate(${(250 + 78 * t).toFixed(0)} ${(150 - 72 * Math.sin(Math.PI * t)).toFixed(0)})`);
+// Nomes curtos para os círculos, enquanto o hábito tiver o nome original.
+const CURTOS = { trabalho: 'Até às 10h30', caminhar: 'Caminhar', candidaturas: 'Candida\u00adturas', projeto: 'Projeto', foco: 'Sem scroll', casa: 'Comer em casa', refrigerantes: 'Sem refri\u00adgerantes', treino: 'Treino', gosto: 'Tempo por gosto', amanha: 'Entrega de amanhã' };
+const nomeCurto = h => (HABITOS.find(x => x.id === h.id)?.nome === h.nome ? CURTOS[h.id] : h.nome);
+
+// ---------- esta semana ----------
+const diasDaSemana = () => Array.from({ length: 7 }, (_, i) => R.somarDias(R.segundaDe(E.hoje), i));
+function textoSemana(s) {
+  if (E.hoje < R.INICIO) return 'Ensaio. Conta a partir de 1 de janeiro.';
+  if (s.ganha) return E.percurso.trocos === R.TROCOS ? 'Semana cumprida.' : 'Semana cumprida. Subiste um troço.';
+  if (s.alvo === null) return 'Semana em pausa. Nada se perde.';
+  const falta = s.alvo - s.cumpridos;
+  const restam = diasDaSemana().filter(d => d >= E.hoje && !R.emPausa(d, E.pausas) && !(d === E.hoje && estado(d).cumprido)).length;
+  if (falta > restam) return 'Na segunda-feira começa uma semana nova.';
+  return falta === 1 ? 'Falta 1 dia cumprido para subires um troço.' : `Faltam ${falta} dias cumpridos para subires um troço.`;
+}
+function estaSemana() {
+  return `<ol class="esta-semana" aria-label="Esta semana">${diasDaSemana().map((d, i) => {
+    const g = grau(d), pausa = R.emPausa(d, E.pausas), nome = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'][i];
+    const texto = pausa ? 'em pausa' : d > E.hoje ? 'por chegar' : TEXTO_GRAU[g];
+    return `<li class="${g === 3 ? 'sim' : ''}${d === E.hoje ? ' hoje' : ''}${pausa ? ' pausa' : ''}${d < R.INICIO ? ' ensaio' : ''}" aria-label="${curta(d)}, ${texto}"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19 7.5"/></svg></i>${nome}</li>`;
+  }).join('')}</ol>`;
 }
 
-function trilhoDoDia(feitos, total) {
-  const n = Math.max(total, feitos), v = 300 / n;
-  return `<svg class="passos" viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true">${Array.from({ length: n }, (_, i) =>
-    `<path class="${i < feitos ? 'sim' : ''}" d="M${(i * v + 4).toFixed(1)} 7H${((i + 1) * v - 4).toFixed(1)}"/>`).join('')}</svg>`;
+// À segunda-feira, diz se o nível mudou. Sem comentários quando desce.
+function avisoNivel() {
+  const [antes, agora] = E.percurso.semanas.slice(-2);
+  if (!agora || agora.segunda !== E.hoje || antes.nivel === agora.nivel) return '';
+  return `${agora.nivel > antes.nivel ? 'Subiste de nível. ' : ''}Esta semana: ${agora.nivel} hábitos por dia útil.`;
+}
+function desenharEstaSemana() {
+  const e = entregaAtual(), nivel = avisoNivel();
+  $('#aviso-nivel').hidden = !nivel; $('#aviso-nivel').textContent = nivel;
+  $('#esta-semana').innerHTML = `<h2>Esta semana</h2><p class="sub">${textoSemana(E.percurso.semanas.at(-1))}</p>${estaSemana()}
+    ${e ? `<button class="entrega-hoje" data-a="ecra" data-id="semana"><small>Entrega da semana</small>${esc(e.oque)}<small>${prazo(e.prazo)}</small></button>` : ''}`;
+}
+
+// ---------- ecrã ----------
+function desenharMarco() {
+  const m = R.proximoMarco(E.marcos, E.hoje), n = m && R.diasEntre(E.hoje, m.data);
+  $('#marco').textContent = !m ? 'Adicionar um marco' : n === 0 ? `É hoje: ${m.nome}` : n === 1 ? `Amanhã: ${m.nome}` : `${n} dias até ${m.nome}`;
+}
+function cena() {
+  const d = dia(), e = estado(), p = E.percurso, luz = R.horaDeLuz();
+  document.documentElement.classList.toggle('noite', R.eNoite(luz));
+  const agua = e.cumprido ? 1 : d.mau ? minimosDe().length / 3 : Math.min(1, e.feitos / e.alvo);
+  $('#cena').setAttribute('aria-label', `Serra com 53 troços. Subiste ${p.trocos}. Ver o ano.`);
+  desenharCena($('#cena'), { luz, agua, trocos: p.trocos });
+}
+// Os círculos ficam no sítio ao redesenhar, para a água poder subir.
+let habitosNoEcra = '';
+function desenharHabitos() {
+  const d = dia(), feitos = minimosDe(), lista = d.mau ? R.MINIMOS : R.habitosDoDia(E.config.habitos, d.feitos, estado()), chave = JSON.stringify([d.mau, lista.map(h => [h.id, h.nome])]);
+  if (chave !== habitosNoEcra) {
+    habitosNoEcra = chave;
+    $('#habitos').innerHTML = lista.map(h => `<button data-a="${d.mau ? 'circulo-minimo' : 'circulo'}" data-id="${h.id}" aria-label="${esc(h.nome)}"><i><svg viewBox="0 0 50 50" aria-hidden="true"><g class="agua"><path d="M0 9q12-6 25 0t25 0v50H0z"/><path d="M0 14q12 6 25 0t25 0v50H0z"/></g><path class="visto" d="M16 26l6.500 6.500L34 19.500"/></svg></i><span>${esc(d.mau ? h.nome : nomeCurto(h))}</span></button>`).join('');
+    $('#habitos').classList.toggle('tres', d.mau);
+  }
+  for (const b of $('#habitos').children) b.setAttribute('aria-pressed', d.mau ? feitos.includes(b.dataset.id) : Boolean(d.feitos[b.dataset.id]));
 }
 
 const relogio = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), d = n => String(n).padStart(2, '0'); return `${h ? `${h}:` : ''}${d(Math.floor(s / 60) % 60)}:${d(s % 60)}`; };
 
+const notaEntrega = h => { const e = h.projeto && entregaAtual(); return e ? `<p class="sub entrega-nota">${esc(e.oque)}. ${prazo(e.prazo)}.</p>` : ''; };
 function grande(h, acao) {
-  return `<div class="nome"><h1>${esc(h.nome)}</h1>${h.tempo ? anel(acao, h.id, h.nome, false) : ''}</div>
+  return `<h1>${esc(h.nome)}</h1>${notaEntrega(h)}
     <button class="botao" data-a="${h.tempo ? 'comecar' : acao}" data-id="${h.id}"${acao === 'minimo' ? ' data-min="1"' : ''}>${h.tempo ? 'Comecei' : h.id === 'candidatura' ? 'Escrever a candidatura' : 'Feito'}</button>`;
 }
 
 function desenharAgora() {
   const d = dia(), s = aberta(), e = estado(), minimos = minimosDe();
-  let falta = d.mau ? R.MINIMOS.filter(m => !minimos.includes(m.id)) : R.proximos(E.config.habitos, d.feitos, new Date(), e.util);
+  const falta = d.mau ? R.MINIMOS.filter(m => !minimos.includes(m.id)) : R.proximos(E.config.habitos, d.feitos, new Date(), e.util);
   const acao = d.mau ? 'minimo' : 'marcar';
   let html = '';
   if (s) {
-    falta = falta.filter(h => !(h.id === s.habito && Boolean(s.minimo) === d.mau && s.dia === E.hoje));
-    html = `<p class="sub">A decorrer</p><h1>${esc(s.nome)}</h1>
+    html = `<p class="sub">A decorrer</p><h1>${esc(s.nome)}</h1>${notaEntrega({ projeto: s.comProjeto })}
       <p class="tempo" id="tempo" role="timer">${relogio(Date.now() - s.inicio)}</p>
       ${s.comProjeto ? `<button class="ligacao" data-a="projetos">${s.projeto ? `Projeto: ${esc(s.projeto)}` : 'Escolher o projeto'}</button>` : ''}
       <button class="botao" data-a="acabar">Acabei</button>
       <button class="ligacao" data-a="cancelar">Cancelar, não comecei</button>`;
   } else if (falta.length) {
     html = `<p class="sub">${d.mau ? 'Hoje chega isto' : 'Agora'}</p>${grande(falta[0], acao)}`;
-    falta = falta.slice(1);
   } else {
     html = `<h1>${d.mau ? 'Dia cumprido.' : 'Está tudo feito.'}</h1><p class="sub">${d.mau ? 'O mínimo está feito. O resto do dia é para descansar.' : 'Os 10 hábitos de hoje estão marcados.'}</p>`;
   }
-  const lista = falta.slice(0, 2);
-  $('#agora').innerHTML = html + (lista.length ? `<ul class="lista">${lista.map(h => linha(h, acao, false, '', !s && (d.mau ? 'min' : 'sim'))).join('')}</ul>` : '');
+  $('#agora').innerHTML = html;
 
   const feitosMin = minimos.length;
   const texto = d.mau ? (e.cumprido ? 'Dia cumprido' : `${feitosMin} de 3 na versão mínima`)
     : e.cumprido ? 'Dia cumprido'
       : e.feitos >= e.alvo ? `Falta ${esc(habito('candidaturas').nome)} para cumprir o dia`
         : `${e.feitos} de ${e.alvo} para cumprir o dia`;
-  $('#progresso').innerHTML = `${d.mau ? trilhoDoDia(e.cumprido ? 3 : feitosMin, 3) : trilhoDoDia(e.feitos, e.alvo)}<p>${texto}</p>
-    <button class="ligacao" data-a="${d.mau ? 'normal' : 'lista'}">${d.mau ? 'Voltar ao dia normal' : 'Ver a lista toda'}</button>`;
-  $('#acoes').innerHTML = `<button data-a="candidatura">+1 candidatura<small>${candidaturasDaSemana()} de ${R.META_CANDIDATURAS} esta semana</small></button>${d.mau ? '' : '<button data-a="descarrilei">Descarrilei</button>'}`;
-  $('#acoes').classList.toggle('uma', d.mau);
+  $('#progresso').innerHTML = `<p>${texto}</p><button class="ligacao" data-a="${d.mau ? 'normal' : 'lista'}">${d.mau ? 'Voltar ao dia normal' : 'Ver a lista toda'}</button>`;
+  $('#acoes').innerHTML = `${d.mau ? '' : '<button data-a="tenho15">Tenho 15 minutos</button><button data-a="perdi">Perdi-me</button>'}<button class="largo" data-a="candidatura">+1 candidatura<small>${candidaturasDaSemana()} de ${R.META_CANDIDATURAS} esta semana</small></button>`;
 }
-
-function desenharRecados() {
-  const lista = E.recados.filter(r => !r.riscado || r.riscado === E.hoje);
-  $('#recados').innerHTML = lista.map(r => `<li class="${r.riscado ? 'riscado' : ''}"><span>${esc(r.texto)}</span>${anel('riscar', r.id, r.texto, r.riscado)}</li>`).join('');
-}
+// A partir das 21h, "Fechar o dia" passa para o topo, até o dia ficar fechado.
+const TARDE = 21 * 60;
 function desenharFecho() {
-  const d = dia();
+  const d = dia(), t = new Date(), cedo = d.fechado || R.minutos(`${t.getHours()}:${t.getMinutes()}`) < TARDE, fecho = $('#fecho');
+  if (cedo && fecho.nextElementSibling?.id === 'agora') $('#aviso-revisao').before(fecho);
+  else if (!cedo && fecho.nextElementSibling?.id !== 'agora') $('#agora').before(fecho);
   $('#fecho').innerHTML = d.fechado
     ? `<p><b>Dia fechado.</b> ${d.humor ? `Como estou: ${HUMORES[d.humor - 1].toLowerCase()}.` : ''}</p>${d.boa ? `<p>${esc(d.boa)}</p>` : ''}<button class="ligacao" data-a="fechar">Corrigir</button>`
     : '<button class="botao leve" data-a="fechar">Fechar o dia</button>';
@@ -74,7 +114,8 @@ function desenharFecho() {
 export function desenharHoje() {
   const pausa = R.emPausa(E.hoje, E.pausas);
   $('#data').textContent = R.porExtenso(E.hoje) + (E.hoje < R.INICIO ? ' (ensaio)' : pausa ? ` (em pausa até ${curta(pausa.fim)})` : R.feriados(Number(E.hoje.slice(0, 4))).includes(E.hoje) ? ' (feriado)' : dia().folga ? ' (folga)' : '');
-  desenharMarco(); desenharAgora(); desenharRecados(); desenharFecho();
+  $('#semana-trilho').textContent = `${E.percurso.trocos} de ${R.TROCOS} semanas.`;
+  cena(); desenharMarco(); desenharAgora(); desenharHabitos(); desenharEstaSemana(); desenharTarefasHoje(); desenharFecho();
 }
 export function baterRelogio() { const s = aberta(); if (s && $('#tempo')) $('#tempo').textContent = relogio(Date.now() - s.inicio); }
 
@@ -112,8 +153,13 @@ const FOLHAS = {
     abrirFolha('Nova candidatura', `<form data-f="candidatura"><label>Empresa ou nota (opcional)<input name="nota" maxlength="120" autocomplete="off"></label>
       <button class="botao">Guardar</button></form><button class="ligacao" data-a="candidaturas">Ver todas</button>`);
   },
-  descarrilei() {
-    abrirFolha('O que aconteceu?', `<div class="opcoes">${Object.entries(DESVIOS).map(([id, d]) => `<button data-a="desvio" data-id="${id}">${d.nome}</button>`).join('')}</div>`);
+  perdi({ cabem, voltam }) {
+    const h = aberta() || R.proximos(E.config.habitos, dia().feitos, new Date(), estado().util)[0], t = new Date(), horas = `${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}`;
+    const contas = cabem || voltam ? [cabem && (cabem === 1 ? '1 tarefa cabe hoje.' : `${cabem} tarefas cabem hoje.`), voltam && (voltam === 1 ? '1 voltou à lista.' : `${voltam} voltaram à lista.`)].filter(Boolean).join(' ') : 'Não há tarefas para arrumar.';
+    abrirFolha('Recomeça daqui', `<p>Refiz o dia a partir das ${horas}. ${contas}</p>
+      ${h ? `<p class="passo">Agora faz só isto: <b>${esc(h.nome)}</b>.</p>` : ''}<button class="botao" data-a="${h?.tempo && !aberta() ? 'comecar' : 'fechar-folha'}" data-id="${h?.id || ''}">${h?.tempo && !aberta() ? 'Comecei' : 'Está bem'}</button>
+      <button class="ligacao" data-a="repor-plano">Voltar ao plano que tinha</button>
+      <h3>O que aconteceu? (opcional)</h3><div class="opcoes">${Object.entries(DESVIOS).map(([id, d]) => `<button data-a="desvio" data-id="${id}">${d.nome}</button>`).join('')}</div>`);
   },
   tempo(s) {
     abrirFolha('Quanto tempo foi?', `<p>O relógio está ligado há mais de 3 horas. Escreve os minutos que fizeste.</p><form data-f="tempo"><label>Minutos<input name="min" type="number" inputmode="numeric" min="1" max="${Math.floor((Date.now() - s.inicio) / 60e3)}" required></label><button class="botao">Guardar</button></form>`);
@@ -136,6 +182,7 @@ const DESVIOS = {
 };
 
 // ---------- ações ----------
+let refeito = null;
 
 async function comecar(id, minimo) {
   if (aberta()) return aviso('Já tens um passo a decorrer. Acaba esse primeiro.');
@@ -155,7 +202,7 @@ async function acabar(s, fim = Date.now()) {
 
 Object.assign(ACOES, {
   marcos: () => FOLHAS.marcos(), lista: () => FOLHAS.lista(), editar: () => FOLHAS.editar(), projetos: () => FOLHAS.projetos(),
-  fechar: () => FOLHAS.fechar(), descarrilei: () => FOLHAS.descarrilei(), 'fechar-folha': fecharFolha,
+  fechar: () => FOLHAS.fechar(), 'fechar-folha': fecharFolha,
   'editar-um': id => FOLHAS.editarUm(id),
   async marcar(id) { await marcar(id, true); aviso(`${habito(id).nome}: feito.`, () => marcar(id, false)); },
   async minimo(id) { if (id === 'candidatura') return FOLHAS.candidatura(); await marcarMinimo(id, true); aviso('Feito.', () => marcarMinimo(id, false)); },
@@ -166,7 +213,10 @@ Object.assign(ACOES, {
   async acabar() { const s = aberta(); if (!s) return; if (Date.now() - s.inicio > ESQUECIDO) FOLHAS.tempo(s); else await acabar(s); },
   async cancelar() { const s = aberta(); if (!s) return; await tirar('sessoes', s.id); aviso('Tempo cancelado.', async () => { E.sessoes.push(s); await gravar('sessoes', s); }); },
   candidatura: () => FOLHAS.candidatura(),
-  async riscar(id) { const r = E.recados.find(x => x.id === id); r.riscado = r.riscado ? null : E.hoje; await gravar('recados', r); },
+  async circulo(id) { const v = !dia().feitos[id]; await marcar(id, v); if (v) aviso(`${habito(id).nome}: feito.`, () => marcar(id, false)); else limparAviso(); },
+  async 'circulo-minimo'(id) { const v = !minimosDe().includes(id); if (v && id === 'candidatura') return FOLHAS.candidatura(); await marcarMinimo(id, v); },
+  async perdi() { refeito = await refazerDia(); FOLHAS.perdi(refeito); },
+  async 'repor-plano'() { await refeito?.repor(); fecharFolha(); },
   async 'apagar-marco'(id) { const m = E.marcos.find(x => x.id === id); await tirar('marcos', id); fecharFolha(); aviso(`${m.nome}: apagado.`, async () => { E.marcos.push(m); await gravar('marcos', m); }); },
   async 'usar-projeto'(id) { await usarProjeto(E.projetos.find(p => p.id === id).nome); },
   async subir(id) {
@@ -193,7 +243,6 @@ async function usarProjeto(nome) {
 }
 
 Object.assign(FORMULARIOS, {
-  async recado(f) { const t = f.texto.value.trim(); if (!t) return; f.reset(); await acrescentar('recados', { texto: t, criado: E.hoje, riscado: null }); },
   async marco(f) { const nome = f.nome.value.trim(); if (!nome) return; await acrescentar('marcos', { nome, data: f.data.value }); fecharFolha(); },
   async projeto(f) {
     const nome = f.nome.value.trim(); if (!nome) return;

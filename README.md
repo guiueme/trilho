@@ -7,4 +7,4 @@ HTML, CSS e JavaScript simples, sem dependências nem build. Funciona offline e 
 - **Ver no computador:** `python3 -m http.server`, e abrir `http://localhost:8000`
 - **Testes:** `node --test testes/*.test.mjs` (se um ficheiro mudar, o teste diz o novo valor de `VERSAO` em `sw.js`)
 
-Letra: [Brygada 1918](fonts/OFL.txt), licença SIL Open Font License.
+Letra: [Alegreya e Alegreya Sans](fonts/OFL.txt), licença SIL Open Font License.
