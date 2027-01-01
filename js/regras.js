@@ -74,6 +74,14 @@ export function proximos(habitos, feitos, agora = new Date(), util = true) {
   const grupo = h => (!util && soDiasUteis(h) ? 2 : naHora(h) ? 0 : 1);
   return habitos.filter(h => !feitos[h.id]).sort((a, b) => grupo(a) - grupo(b));
 }
+// Os hábitos a mostrar em destaque: os que o dia pede, no mínimo 5, pela ordem da lista. Não mudam ao longo do dia,
+// e os que já estão feitos aparecem sempre. Nas folgas, os de trabalho ficam para o fim.
+export const DESTAQUE = 5;
+export function habitosDoDia(habitos, feitos, { util, alvo, faltaCandidaturas }) {
+  const peso = h => (util ? (h.id === 'candidaturas' && (faltaCandidaturas || feitos.candidaturas) ? 0 : 1) : soDiasUteis(h) ? 1 : 0);
+  const primeiros = [...habitos].sort((a, b) => peso(a) - peso(b)).slice(0, Math.max(DESTAQUE, alvo));
+  return habitos.filter(h => primeiros.includes(h) || feitos[h.id]);
+}
 export function proximoMarco(marcos, dia) {
   return marcos.filter(m => m.data >= dia).sort((a, b) => a.data.localeCompare(b.data))[0] || null;
 }

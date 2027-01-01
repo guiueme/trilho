@@ -1,4 +1,5 @@
 import * as R from './regras.js';
+import { entregaAtual } from './semana.js';
 import * as P from './planeador.js';
 import { $, E, ACOES, FORMULARIOS, abrirFolha, acrescentar, anel, aviso, curta as dataCurta, dia, esc, estado, fecharFolha, gravar, gravarConfig, habito, novaTarefa, repor, tirar } from './nucleo.js';
 
@@ -47,7 +48,7 @@ export function htmlPartes(completo) {
     const itens = p.itens.filter(i => (completo || i.tipo !== 'protegido') && (!mau || i.tipo === 'hora'));
     if (!itens.length) return '';
     return `<h3 class="parte">${p.nome}</h3><ul class="lista">${itens.map(i => {
-      if (i.tipo === 'protegido') return `<li class="protegido"><span>${esc(habito(i.habito).nome)}<small>Tempo protegido</small></span></li>`;
+      if (i.tipo === 'protegido') return `<li class="protegido"><span>${esc(habito(i.habito).nome)}<small>Tempo protegido${habito(i.habito).projeto && entregaAtual() ? `: ${esc(entregaAtual().oque)}` : ''}</small></span></li>`;
       const l = i.tarefas.map(t => linhaTarefa(t, completo)).join('');
       return completo && i.tarefas.length > 1 ? `<li class="bloco"><p class="sub">Seguidas, ${duracao(i.min)}</p><ul class="lista">${l}</ul></li>` : l;
     }).join('')}</ul>`;
@@ -72,7 +73,6 @@ export function desenharTarefas() {
   const grupo = (titulo, l, comDia) => (l.length ? `<section><h2>${titulo}</h2><ul class="lista">${l.map(t => linhaTarefa(t, true, comDia)).join('')}</ul></section>` : '');
   $('#e-tarefas').innerHTML = `<h1>${quantas()}</h1><p class="sub">${minutos && !dia().mau ? `${duracao(minutos)} de tarefas no plano de hoje.` : ativas.length ? 'Nenhuma está no plano de hoje.' : 'Escreve o que tens na cabeça. Eu arrumo pelo dia.'}</p>
     <button class="botao" data-a="adicionar">Adicionar tarefas</button>
-    ${dia().mau ? '' : '<div class="par-acoes"><button data-a="tenho15">Tenho 15 minutos</button><button data-a="perdi">Perdi-me</button></div>'}
     ${parada ? `<div class="nota parada"><p><b>${esc(parada.texto)}</b></p><p>${P.perdida(parada, E.hoje) ? `Estava marcada para ${R.diasEntre(parada.dia, E.hoje) === 1 ? 'ontem' : dataCurta(parada.dia)}.` : `Está na lista há ${R.diasEntre(parada.mexida, E.hoje)} dias.`} O que fazemos?</p><div><button data-a="parada-fazer" data-id="${parada.id}">Fazer hoje</button><button data-a="parada-adiar" data-id="${parada.id}">Adiar</button><button data-a="apagar-tarefa" data-id="${parada.id}">Apagar</button></div></div>` : ''}
     ${plano ? `<section><h2>Plano de hoje</h2>${plano}</section>` : ''}
     ${grupo('Na lista', lista, true)}${grupo('Mais à frente', depois.sort((a, b) => data(a).localeCompare(data(b)) || (a.hora || '').localeCompare(b.hora || '')), true)}${grupo('Feitas hoje', feitas)}`;
@@ -112,6 +112,20 @@ async function despachar(t) {
   }
   await gravar('tarefas', t);
   aviso(`${t.texto}: feita.${t.repete ? ` Volta ${quando(t.seguinte.split('@')[1])}.` : ''}`, () => despachar(t));
+}
+// As prioridades da revisão passam a tarefas de segunda-feira. Ao corrigir a revisão, só muda o que mudou.
+export async function passarPrioridades(semana, novas, antigas) {
+  const segunda = R.somarDias(semana, 7); let n = 0;
+  for (const [i, texto] of novas.entries()) {
+    const id = `${semana}~p${i}`, t = tarefa(id);
+    if (texto === (antigas[i] || '') || t?.feita) continue;
+    soltar(id);
+    if (!texto) { if (t) await tirar('tarefas', id); continue; }
+    await repor('tarefas', t ? { ...t, texto, mexida: E.hoje } : novaTarefa({ id, texto, min: P.estimar(texto, E.tarefas), dia: segunda > E.hoje ? segunda : null }));
+    n++;
+  }
+  await arrumar();
+  return n;
 }
 async function mudar(t, x) { Object.assign(t, x, { mexida: E.hoje }); soltar(t.id); await gravar('tarefas', t); await arrumar(); }
 

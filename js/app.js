@@ -1,12 +1,12 @@
 import { $, E, ACOES, FORMULARIOS, TROCAS, carregar, fecharFolha, folha, recalcular, verDia } from './nucleo.js';
 import { baterRelogio, desenharHoje } from './hoje.js';
 import { arrumar, desenharTarefas } from './tarefas.js';
-import { desenharTrilho, mesAtual } from './trilho.js';
+import { desenharAno, mesAtual } from './ano.js';
 import { desenharPeso } from './peso.js';
 import { copiaAtrasada, desenharSemana, revisaoPorFazer } from './semana.js';
 import * as R from './regras.js';
 
-const ECRAS = { hoje: desenharHoje, tarefas: desenharTarefas, trilho: desenharTrilho, peso: desenharPeso, semana: desenharSemana };
+const ECRAS = { hoje: desenharHoje, tarefas: desenharTarefas, peso: desenharPeso, semana: desenharSemana, ano: desenharAno };
 let ecra = 'hoje';
 
 function desenhar() {
@@ -18,7 +18,7 @@ function desenhar() {
   $('#aviso-revisao').hidden = !(revisaoPorFazer() && [0, 6].includes(R.diasEntre(R.segundaDe(E.hoje), E.hoje)));
 }
 function abrirEcra(nome) {
-  if (nome === 'trilho') mesAtual();
+  if (nome === 'ano') mesAtual();
   ecra = nome; document.body.dataset.ecra = nome;
   for (const n in ECRAS) $(`#e-${n}`).hidden = n !== nome;
   document.querySelectorAll('nav button').forEach(b => b.dataset.id === nome ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));

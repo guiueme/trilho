@@ -155,6 +155,15 @@ test('objetivo de peso funciona nos dois sentidos', () => {
   assert.equal(R.objetivoCumprido(o, pesagens(50, 48)), true);
   assert.equal(R.objetivoCumprido({ ...o, kg: 52 }, pesagens(50, 52.1)), true);
 });
+test('hábitos em destaque: pelo menos 5, os obrigatórios entram, os feitos ficam', () => {
+  const h = ['trabalho', 'caminhar', 'foco', 'casa', 'treino', 'gosto', 'projeto', 'candidaturas'].map(id => ({ id }));
+  const ids = (feitos, x) => R.habitosDoDia(h, feitos, { util: true, alvo: 3, faltaCandidaturas: !feitos.candidaturas, ...x }).map(q => q.id);
+  assert.deepEqual(ids({}), ['trabalho', 'caminhar', 'foco', 'casa', 'candidaturas']);
+  assert.deepEqual(ids({ candidaturas: true }), ids({}));
+  assert.deepEqual(ids({ gosto: true }), ['trabalho', 'caminhar', 'foco', 'casa', 'gosto', 'candidaturas']);
+  assert.deepEqual(ids({}, { util: false, alvo: 2, faltaCandidaturas: false }), ['caminhar', 'foco', 'casa', 'treino', 'gosto']);
+  assert.equal(ids({}, { alvo: 7 }).length, 7);
+});
 test('a versão do modo offline corresponde aos ficheiros', () => {
   const raiz = new URL('../', import.meta.url), sw = readFileSync(new URL('sw.js', raiz), 'utf8');
   const lista = [...sw.match(/FICHEIROS = \[(.*?)\]/s)[1].matchAll(/'(.+?)'/g)].map(m => m[1]).filter(f => f !== './');
