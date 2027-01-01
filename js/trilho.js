@@ -70,7 +70,7 @@ function mapa() {
     <h3>${nomeMes(mes, 'long')}</h3>
     <div class="semana" aria-hidden="true">${['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map(x => `<span>${x}</span>`).join('')}</div>
     <div class="calendario">${'<span></span>'.repeat(vazios(ano, mes))}${Array.from({ length: diasDoMes(ano, mes) }, (_, i) => celula(i + 1)).join('')}</div>
-    <p class="sub legenda">Quanto mais verde, mais cumpriste. O ponto é o humor: quanto mais alto, melhor. Toca num dia para o corrigir.</p>`;
+    <p class="sub legenda">Quanto mais forte a cor, mais cumpriste. O ponto é o humor: quanto mais alto, melhor. Toca num dia para o corrigir.</p>`;
 }
 
 // ---------- esta semana ----------

@@ -5,49 +5,45 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Trilho</title>
 <meta name="description" content="O próximo passo do dia.">
-<meta name="theme-color" content="#f0e3c4" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#25281f" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfaf4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a2637" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Trilho">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/icone-180.png">
 <link rel="icon" type="image/png" href="./icons/icone-192.png">
-<link rel="preload" href="./fonts/brygada1918.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/alegreya-sans-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="./css/app.css">
 </head>
 <body data-ecra="hoje">
 <header>
-  <svg class="serra" viewBox="0 0 393 270" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <g id="sol"><circle r="29"/></g>
-    <path class="r1" d="M-60 172C-20 160 20 166 60 160S130 158 165 150S205 116 232 118S262 140 290 146S350 158 393 148S440 160 460 156V270H-60Z"/>
-    <path class="r2" d="M-60 178C-30 184 0 176 30 164S85 142 112 146S150 170 180 178S245 186 280 190S345 178 393 172S440 176 460 172V270H-60Z"/>
-    <path class="r3" d="M-60 188C-20 180 15 186 50 198S115 218 150 214S215 216 250 208S320 180 350 178S420 184 460 192V270H-60Z"/>
-    <path class="r0" d="M-60 246C0 236 50 244 100 238S190 224 240 230S340 246 393 240S440 244 460 242V271H-60Z"/>
-  </svg>
-  <button id="marco" data-a="marcos"></button>
+  <button id="cena" data-a="ecra" data-id="trilho"><canvas></canvas><svg viewBox="0 0 390 470" preserveAspectRatio="xMidYMin slice" aria-hidden="true"></svg></button>
+  <div id="topo"><h1 id="data"></h1><p><span id="semana-trilho"></span> <button id="marco" data-a="marcos"></button></p></div>
 </header>
 <main>
   <p id="sem-dados" class="nota" hidden>Este navegador não deixa guardar dados. O que marcares perde-se ao fechar.</p>
   <div id="erro-dados" hidden><h1>Não consegui abrir os teus dados</h1><p>Os dados não foram apagados. Fecha a app por completo e volta a abri-la. Se continuar, reinicia o iPhone.</p><button class="botao" data-a="recarregar">Tentar outra vez</button></div>
   <div id="aviso-copia" class="nota" hidden><span></span> <button class="ligacao" data-a="copia">Guardar uma cópia</button></div>
   <div id="e-hoje" class="ecra">
-  <p id="data" class="sub"></p>
   <section id="agora" aria-label="Agora"></section>
+  <div id="habitos" role="group" aria-label="Hábitos de hoje"></div>
   <section id="progresso" aria-label="Progresso de hoje"></section>
   <section id="acoes"></section>
-  <section class="recados"><h2>Recados</h2><ul id="recados" class="lista"></ul>
-    <form data-f="recado"><input name="texto" aria-label="Escrever um recado" placeholder="Escrever um recado" maxlength="200" autocomplete="off" enterkeyhint="done"><button aria-label="Adicionar recado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></form>
+  <section class="tarefas"><div class="cab"><h2>Tarefas</h2><button id="n-tarefas" class="ligacao" data-a="ecra" data-id="tarefas"></button></div><div id="tarefas-hoje"></div>
+    <form data-f="tarefa"><input name="texto" aria-label="Escrever uma tarefa" placeholder="Escrever uma tarefa" maxlength="200" autocomplete="off" enterkeyhint="done"><button aria-label="Adicionar tarefa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></form>
   </section>
   <section id="fecho"></section>
   <button id="aviso-revisao" class="ligacao" data-a="ecra" data-id="semana" hidden>Fazer a revisão da semana</button>
   </div>
+  <div id="e-tarefas" class="ecra" hidden></div>
   <div id="e-trilho" class="ecra" hidden></div>
   <div id="e-peso" class="ecra" hidden></div>
   <div id="e-semana" class="ecra" hidden></div>
 </main>
 <nav aria-label="Ecrãs">
 <button data-a="ecra" data-id="hoje"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="cheio" d="M7 15a5 5 0 0 1 10 0z"/><path d="M2.5 15h19M6 19h12M12 6V3.5M5.3 8.6L3.6 6.9M18.700 8.6l1.7-1.700"/></svg>Hoje</button>
+<button data-a="ecra" data-id="tarefas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 6.500l1.600 1.600L8 5M3.500 12.800l1.600 1.600L8 11.300M3.500 19l1.600 1.600L8 17.500M12 6.800h8.500M12 13h8.500M12 19.200h8.500"/></svg>Tarefas</button>
 <button data-a="ecra" data-id="trilho"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="cheio" d="M2.500 20L10 5.500l3.700 6.800"/><path d="M2.500 20h19L15.800 10l-3.300 5.200M10 5.500l3.700 6.800"/></svg>Trilho</button>
 <button data-a="ecra" data-id="peso"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="4" width="17" height="16.500" rx="4.500"/><path class="cheio" d="M7.500 11.500a4.700 4.700 0 0 1 9 0z"/><path d="M12 11.300l1.500-2.800"/></svg>Peso</button>
 <button data-a="ecra" data-id="semana"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V3.500"/><path class="cheio" d="M6 4.500c4-2 7 2 12.500 0l-2 4.300 2 4.200C13 15 10 11 6 13z"/></svg>Semana</button>

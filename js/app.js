@@ -1,11 +1,12 @@
 import { $, E, ACOES, FORMULARIOS, TROCAS, carregar, fecharFolha, folha, recalcular, verDia } from './nucleo.js';
 import { baterRelogio, desenharHoje } from './hoje.js';
+import { arrumar, desenharTarefas } from './tarefas.js';
 import { desenharTrilho, mesAtual } from './trilho.js';
 import { desenharPeso } from './peso.js';
 import { copiaAtrasada, desenharSemana, revisaoPorFazer } from './semana.js';
 import * as R from './regras.js';
 
-const ECRAS = { hoje: desenharHoje, trilho: desenharTrilho, peso: desenharPeso, semana: desenharSemana };
+const ECRAS = { hoje: desenharHoje, tarefas: desenharTarefas, trilho: desenharTrilho, peso: desenharPeso, semana: desenharSemana };
 let ecra = 'hoje';
 
 function desenhar() {
@@ -26,7 +27,7 @@ function abrirEcra(nome) {
 ACOES.ecra = abrirEcra;
 ACOES.recarregar = () => location.reload();
 
-const PASSOS = ['marcar', 'minimo', 'comecar', 'acabar', 'riscar', 'entregar'];
+const PASSOS = ['marcar', 'minimo', 'comecar', 'acabar', 'entregar'];
 let ultimoPasso = -1e3, aEnviar = false;
 document.addEventListener('click', async e => {
   // Tocar em qualquer ponto da linha vale como tocar no círculo.
@@ -34,14 +35,14 @@ document.addEventListener('click', async e => {
   // Um toque duplo não pode marcar também o passo que aparece no mesmo sítio.
   if (PASSOS.includes(b.dataset.a)) { if (e.timeStamp - ultimoPasso < 500) return; ultimoPasso = e.timeStamp; }
   if (!E.config) return ACOES.recarregar();
-  verDia();
+  if (verDia()) await arrumar();
   await ACOES[b.dataset.a]?.(b.dataset.id, b);
   desenhar();
 });
 document.addEventListener('submit', async e => {
   e.preventDefault(); if (aEnviar) return;
-  aEnviar = true; verDia();
-  try { await FORMULARIOS[e.target.dataset.f]?.(e.target); } finally { aEnviar = false; }
+  aEnviar = true;
+  try { if (verDia()) await arrumar(); await FORMULARIOS[e.target.dataset.f]?.(e.target); } finally { aEnviar = false; }
   desenhar();
   if (escrever()) porAVista(); // a lista cresceu
 });
@@ -51,42 +52,43 @@ document.addEventListener('change', async e => {
 });
 
 let minuto = -1;
-function bater() {
+async function bater() {
   baterRelogio();
   const m = new Date().getMinutes();
   if (m === minuto || folha.open) return;
   minuto = m;
-  if (verDia() || (ecra === 'hoje' && !$('#agora').contains(document.activeElement))) desenhar();
+  if (verDia()) await arrumar();
+  if (ecra === 'hoje' && !$('#agora').contains(document.activeElement)) desenhar();
 }
 // ---------- teclado do iPhone ----------
 // O iOS empurra a página para cima quando o campo ficaria tapado. Aqui o campo sobe antes, só o necessário,
 // e a barra de baixo esconde-se, para se ver sempre o que se está a escrever.
-const recado = $('[data-f=recado] input');
+const campoTarefa = $('[data-f=tarefa] input');
 let toque = 0, posicao = 0;
 const escrever = () => document.body.classList.contains('a-escrever');
 function porAVista() {
-  const limite = innerHeight * .42, fundo = recado.getBoundingClientRect().bottom;
+  const limite = innerHeight * .42, fundo = campoTarefa.getBoundingClientRect().bottom;
   if (fundo > limite) scrollBy({ top: fundo - limite, behavior: 'instant' });
 }
-recado.addEventListener('touchstart', e => { toque = e.touches[0].clientY; }, { passive: true });
-recado.addEventListener('touchend', e => {
-  if (document.activeElement === recado || Math.abs(e.changedTouches[0].clientY - toque) > 8) return;
+campoTarefa.addEventListener('touchstart', e => { toque = e.touches[0].clientY; }, { passive: true });
+campoTarefa.addEventListener('touchend', e => {
+  if (document.activeElement === campoTarefa || Math.abs(e.changedTouches[0].clientY - toque) > 8) return;
   e.preventDefault();
   posicao = scrollY;
   document.body.classList.add('a-escrever');
   porAVista();
-  recado.focus({ preventScroll: true });
+  campoTarefa.focus({ preventScroll: true });
 });
 // A barra só volta um pouco depois, para não aparecer debaixo do dedo a meio de um toque.
-recado.addEventListener('focus', () => document.body.classList.add('campo-ativo'));
-recado.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== recado) document.body.classList.remove('campo-ativo'); }, 250));
+campoTarefa.addEventListener('focus', () => document.body.classList.add('campo-ativo'));
+campoTarefa.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== campoTarefa) document.body.classList.remove('campo-ativo'); }, 250));
 // Espera um pouco: tocar em "+" não pode mudar a página de sítio a meio do toque.
-recado.addEventListener('blur', () => setTimeout(() => {
-  if (document.activeElement === recado || !escrever()) return;
+campoTarefa.addEventListener('blur', () => setTimeout(() => {
+  if (document.activeElement === campoTarefa || !escrever()) return;
   document.body.classList.remove('a-escrever');
   scrollTo({ top: posicao, behavior: 'instant' });
 }, 250));
-$('[data-f=recado] button').addEventListener('mousedown', e => e.preventDefault()); // o teclado fica aberto para o próximo recado
+$('[data-f=tarefa] button').addEventListener('mousedown', e => e.preventDefault()); // o teclado fica aberto para a próxima tarefa
 
 // Mantém a folha encostada ao teclado, e o campo em uso à vista.
 // No iOS 26 a altura visível pode ficar uns 24px mais curta depois de o teclado fechar: diferenças pequenas não contam.
@@ -104,19 +106,14 @@ function ajustarFolha() {
 }
 if (window.visualViewport) for (const x of ['resize', 'scroll']) visualViewport.addEventListener(x, ajustarFolha);
 folha.addEventListener('focusin', () => setTimeout(ajustarFolha, 50));
-// Em ecrãs largos (Mac) mostra mais serra, em vez de a ampliar.
-const largo = matchMedia('(min-width:560px)');
-const ajustarSerra = () => $('.serra').setAttribute('viewBox', largo.matches ? '-60 0 520 270' : '0 0 393 270');
-largo.addEventListener('change', ajustarSerra); ajustarSerra();
-
 const guarda = await carregar().catch(e => { console.error(e); return 'falhou'; });
 if (guarda === 'falhou') {
   // Nunca mostrar uma app vazia a quem já tem dados.
   document.body.dataset.ecra = 'erro'; $('#e-hoje').hidden = true; $('#erro-dados').hidden = false;
 } else {
-  abrirEcra('hoje'); desenhar();
+  recalcular(); await arrumar(); abrirEcra('hoje'); desenhar();
   setInterval(bater, 1000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (verDia()) fecharFolha(); if (!folha.open) desenhar(); } });
+  document.addEventListener('visibilitychange', async () => { if (!document.hidden) { if (verDia()) { fecharFolha(); await arrumar(); } if (!folha.open) desenhar(); } });
   if (guarda === 'memoria') $('#sem-dados').hidden = false;
 }
 // Versão instalada, para se saber se o iPhone já tem a última.
@@ -129,7 +126,7 @@ async function mostrarVersao() {
 if ('serviceWorker' in navigator) {
   const tinha = Boolean(navigator.serviceWorker.controller);
   let nova = false;
-  const recarregar = () => { if (nova && !folha.open && document.activeElement !== recado && !recado.value) { nova = false; location.reload(); } };
+  const recarregar = () => { if (nova && !folha.open && document.activeElement !== campoTarefa && !campoTarefa.value) { nova = false; location.reload(); } };
   navigator.serviceWorker.addEventListener('controllerchange', () => { nova = tinha; recarregar(); });
   document.addEventListener('visibilitychange', () => {
     recarregar();

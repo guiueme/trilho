@@ -11,7 +11,9 @@ PWA pessoal para iPhone, em português de Portugal. HTML, CSS e JS simples: sem 
 ## Onde está o quê
 - `js/regras.js`: regras puras (dia, nível, semanas, pausas, peso). Qualquer mudança leva teste.
 - `js/nucleo.js`: estado em memória, gravação, folha e aviso. `js/dados.js`: IndexedDB.
-- `js/hoje.js`, `trilho.js`, `peso.js`, `semana.js`: um ficheiro por ecrã. `js/app.js`: arranque e navegação.
+- `js/planeador.js`: tarefas (perceber o texto, duração, plano do dia). Puro e isolado, para se poder juntar IA depois. Qualquer mudança leva teste.
+- `js/cena.js`: serra em aguarela do ecrã Hoje. A luz vem de `horaDeLuz`, em `regras.js`.
+- `js/hoje.js`, `tarefas.js`, `trilho.js`, `peso.js`, `semana.js`: um ficheiro por ecrã. `js/app.js`: arranque e navegação.
 
 ## Antes de publicar
 `node --test testes/*.test.mjs`. Se mudou um ficheiro da app, o teste falha e diz o novo valor de `VERSAO` para `sw.js`. Um ficheiro novo entra também em `FICHEIROS`.
@@ -21,4 +23,8 @@ PWA pessoal para iPhone, em português de Portugal. HTML, CSS e JS simples: sem 
 - Cada dia guarda o nível que tinha, para as correções não mudarem dias antigos.
 - "+1 candidatura" não marca o hábito, exceto na versão mínima de um dia mau.
 - Sem importação de cópias, por decisão do dono da app.
+- Recados são tarefas. Os antigos foram copiados uma vez para `tarefas`; a tabela `recados` fica guardada, sem uso.
+- Plano do dia: manhã 9h às 13h, tarde até às 19h, noite até às 22h30, com 30% livre. O plano fica em `config.plano` e só muda de sítio com "Perdi-me".
+- As tarefas não contam para o dia cumprido, o nível nem o trilho.
+- Sem sincronização nem ecrã Casa, por decisão do dono da app.
 - Para depois: comparação entre semanas, padrões, resumo do mês.
